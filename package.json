@@ -23,7 +23,9 @@
     "prepare:asar": "./scripts/prepare_asar",
     "preserver": "npm run build:server && npm run build:browser",
     "server": "CODEX_CLI_PATH=$(which codex) node src/server/main.js",
-    "precompress": "node scripts/precompress-assets.mjs"
+    "precompress": "node scripts/precompress-assets.mjs",
+    "smoke": "node scripts/smoke-test.mjs",
+    "upgrade": "node scripts/upgrade.mjs"
   },
   "repository": "git@github.com:0xcaff/codex-web.git",
   "author": "martin <martincharles07@gmail.com>",
@@ -51,6 +53,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "electron": "41.2.0",
-    "http-server": "^14.1.1"
+    "http-server": "^14.1.1",
+    "puppeteer-core": "^24.43.1"
   }
 }

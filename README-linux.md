@@ -735,3 +735,54 @@ cd ~/codex-web-linux && python3 scripts/verify_patches
 - 验证（2026-12-15）：重启 `cloudflared-dsh.service` 断开 WS 后，页面无 reload（`performance.getEntriesByType('navigation').length` 保持 1、`window` 标记与输入框草稿保留），恢复后终端面板可正常打开并拿到提示符；重启 `codex-web-linux.service` 时走回退路径整页刷新并正常渲染。
 
 > Provenance, third-party attribution, and the pre-publication checklist are documented in [NOTICE.md](NOTICE.md).
+
+## §4.13 升级与回滚（scripts/upgrade.mjs）
+
+升级官方 `.deb` 时不要手工改 `scratch/`，用升级脚本：
+
+```bash
+# 已有本地 deb（推荐，离线可用）
+node scripts/upgrade.mjs --deb /tmp/chatgpt_<version>_amd64.deb --keep
+
+# 从官方通道下载指定版本
+node scripts/upgrade.mjs --version <version>
+
+# 生产切换：停服务 → 升级 → 启动 → 冒烟；任何一步失败自动回滚到旧 scratch/
+node scripts/upgrade.mjs --deb /tmp/chatgpt.deb --apply --service codex-web-linux \
+  --smoke-url http://127.0.0.1:8215/
+```
+
+行为：
+- 开始时把现有 `scratch/` 改名备份为 `scratch.prev/`（保留上一版 deb + asar + `.br`）；
+- 依次执行 `scripts/prepare` → `build:browser` → `build:server` → `precompress --force` → `verify_patches`；
+- `--apply` 时用 `systemctl --user stop/start <service>` 管理服务；`--smoke-url` 会在启动后用 `scripts/smoke-test.mjs` 检查浏览器侧；
+- 任一步失败（prepare/构建/补丁校验/健康检查/冒烟）自动把 `scratch.prev/` 换回并重启旧服务；
+- 成功后默认删除备份；`--keep` 保留一份上一版，便于手工回退；
+- `node scripts/upgrade.mjs --rollback --apply` 可手工切回 `scratch.prev/`。
+
+注意：升级会替换 `scratch/asar/webview`，运行中的服务在构建窗口内会短暂读到不完整文件，因此生产升级请带 `--apply` 让服务先停后启。无 `--apply` 时脚本只重建文件，需要自行重启服务。
+
+## §4.14 冒烟测试（scripts/smoke-test.mjs）
+
+`puppeteer-core` 作为 devDependency 提供无头浏览器测试（不下载浏览器，使用系统 Chromium）：
+
+```bash
+npm ci                          # 需要 devDependencies
+CHROME_PATH=/usr/bin/chromium node scripts/smoke-test.mjs http://127.0.0.1:8216/
+```
+
+检查项（全部通过才退出 0）：
+1. 页面渲染出 “What should we work on?”；
+2. 无 `pageerror`；
+3. 无意外 console error（已忽略 Statsig 的 `ab.chatgpt.com` 网络错误）；
+4. `crypto.randomUUID` 在非安全上下文可用（LAN 直连 HTTP 的 polyfill）；
+5. `Show tabs -> Terminal` 打开终端面板并有 xterm 输出；
+6. CDP 置离线 3 秒再恢复：WebSocket 断线重连后页面不整页刷新（`__smokeMarker` 与 `navigation` 条目保持不变）。
+
+建议对 dev/staging 实例运行，不要在生产实例上执行（会打开终端并触发会话恢复测试）。测试实例建议使用独立的 `CODEX_HOME`，并确认已跳过首次引导（否则页面停在 “What type of work do you do?” 引导页，测试会超时）。`--screenshots <dir>` 可保存一张测试截图。
+
+## §4.15 首屏性能说明（2026-12-15）
+
+- `scripts/precompress-assets.mjs` 对大文件（≥1 MB）使用 Brotli quality 9，其余保持 5，可用 `BROTLI_QUALITY` 覆盖；`--force` 强制重建全部 `.br`。主包 `448563…js` 由 3.13 MB 降到 2.91 MB。
+- `src/server/main.ts` 在返回的 `index.html` 中为 `codex-primary-runtime-preload` 指向的 chunk 注入 `<link rel="modulepreload">`，让主包从 HTML 解析阶段就开始下载（实测开始时间 227 ms → 24 ms，局域网首屏约 7.6 s → 5.6 s）。
+- 真正把主包拆成按需加载需要在官方 webview 的源码/构建层做代码分割，本仓库只有官方构建产物，不能安全完成：主包被启动链 `import()` 依赖，屏蔽该包会导致白屏（`Failed to fetch dynamically imported module`）。此限制在 FE 侧无法绕过。

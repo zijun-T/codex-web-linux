@@ -11,7 +11,9 @@ import zlib from "node:zlib";
 
 const brotli = promisify(zlib.brotliCompress);
 
-const root = process.argv[2] ?? path.resolve("scratch/asar/webview");
+const force = process.argv.includes("--force");
+const rootArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+const root = rootArg ?? path.resolve("scratch/asar/webview");
 const extensions = new Set([
   ".js",
   ".mjs",
@@ -48,15 +50,22 @@ for await (const filePath of walk(root)) {
 
   const outputPath = `${filePath}.br`;
   const existing = await stat(outputPath).catch(() => null);
-  if (existing && existing.mtimeMs >= source.mtimeMs) {
+  if (!force && existing && existing.mtimeMs >= source.mtimeMs) {
     skippedCount++;
     continue;
   }
 
   const input = await readFile(filePath);
+  const configuredQuality = Number(process.env.BROTLI_QUALITY);
+  const quality =
+    process.env.BROTLI_QUALITY && Number.isFinite(configuredQuality)
+      ? configuredQuality
+      : input.length >= 1 << 20
+        ? 9
+        : 5;
   const output = await brotli(input, {
     params: {
-      [zlib.constants.BROTLI_PARAM_QUALITY]: 5,
+      [zlib.constants.BROTLI_PARAM_QUALITY]: quality,
       [zlib.constants.BROTLI_PARAM_SIZE_HINT]: input.length,
     },
   });

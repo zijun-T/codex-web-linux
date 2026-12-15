@@ -441,11 +441,25 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
     "utf8",
   ).replaceAll("./assets/preload.js", `./assets/preload.js?v=${preloadStamp}`);
 
+  // Start downloading the primary runtime chunk as soon as the document is
+  // parsed instead of waiting for the entry bundle to request it.
+  const runtimePreload = /<meta\s+name="codex-primary-runtime-preload"\s+content="([^"]+)"/.exec(
+    indexHtml,
+  )?.[1];
+  const indexHtmlWithHints =
+    runtimePreload &&
+    !indexHtml.includes(`rel="modulepreload" href="${runtimePreload}"`)
+      ? indexHtml.replace(
+          "</head>",
+          `<link rel="modulepreload" href="${runtimePreload}" /></head>`,
+        )
+      : indexHtml;
+
   app.get("/", async (_request, reply) => {
     return reply
       .header("Cache-Control", "no-cache")
       .type("text/html; charset=utf-8")
-      .send(indexHtml);
+      .send(indexHtmlWithHints);
   });
 
   app.setNotFoundHandler((request, reply) => {
@@ -457,7 +471,7 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
       return reply
         .header("Cache-Control", "no-cache")
         .type("text/html; charset=utf-8")
-        .send(indexHtml);
+        .send(indexHtmlWithHints);
     }
     return reply.code(404).send({ error: "Not Found" });
   });
