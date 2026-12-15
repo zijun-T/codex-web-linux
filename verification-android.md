@@ -122,3 +122,9 @@ node /tmp/android-webview-substitute.cjs
 ```
 
 替代验证截图：`/tmp/cw-android-substitute/01-webview-home.png` … `06-webview-401-redirect.png`；日志 `/tmp/android-substitute.log`。
+
+## 后续（captain，已处理 t7 的待办项）
+
+- 源码脱敏后已重建 APK：`android/app/build/outputs/apk/debug/app-debug.apk`（111,907 bytes，SHA256 `1cb873a3bb75b5b28e2e0fadf96d2cb0ede5f56187a59c65033ab536c99e0b2e`）；`resources.arsc` 中旧内网地址计数为 0，`dialog_url_hint` 为 `http://192.0.2.10:8215`；`apksigner verify` v2 通过。
+- 本报告上文记录的 `edf0cd0e…` 是重建前 APK 的 SHA，仅用于对照。
+- 变更与报告已提交到仓库（main/mobile 同一提交）。
