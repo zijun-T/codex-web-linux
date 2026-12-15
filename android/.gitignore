@@ -1,0 +1,16 @@
+# Gradle / Android Studio state
+.gradle/
+local.properties
+.idea/
+*.iml
+
+# Build outputs (APK/AAB, intermediates, generated sources)
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing material must never be committed
+*.jks
+*.keystore

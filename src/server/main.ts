@@ -19,6 +19,8 @@ import fastifyMultipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import { installModuleAliasHook } from "./module";
 import { createPasswordAuth } from "./auth";
+import { registerMobileRoutes } from "./mobile";
+import { createMobileHostAdapter, isMobileHostAvailable } from "./mobile-host-adapter";
 import { installElectronProcessVersions } from "./electron/process-versions";
 import { serialize, deserialize } from "@ungap/structured-clone";
 import {
@@ -371,6 +373,20 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
     limits: {
       fileSize: Infinity,
     },
+  });
+
+  // `/m` mobile UI + `/m/api/*`. Registered after the auth hook so all mobile
+  // routes are covered by the same password login as the desktop client, and
+  // before the root static/not-found handling so `/m/*` keeps its own
+  // fallback rules.
+  // Adapter resolution is lazy: the upstream Electron main (which owns the
+  // single app-host/app-server connection) is only required after Fastify
+  // starts listening, so the getter is evaluated on the first data request.
+  // Desktop-only usage therefore never registers mobile handlers.
+  registerMobileRoutes(app, {
+    adapter: () =>
+      isMobileHostAvailable() ? createMobileHostAdapter() : null,
+    hostAvailable: isMobileHostAvailable,
   });
 
   const uploadRoot = await fs.mkdtemp(
@@ -893,6 +909,7 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
 
   // The upstream entrypoint initializes network policy and starts the app once.
   require(path.resolve(__dirname, "../../scratch/asar", packageJson.main));
+
 }
 
 async function main(args: string[]) {

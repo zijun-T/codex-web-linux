@@ -805,3 +805,121 @@ read -rs PW && printf '%s' "$PW" | node scripts/set-password.mjs
 - 源端口保持 HTTP，不强制 HTTPS（内网直连友好）；cookie 不设 Secure，因此 HTTP 直连和经 Cloudflare 的 HTTPS 都能用。同网段可嗅探密码与 cookie，这是按“内网、低安全要求”接受的取舍；
 - 登录页是自包含 HTML（内联 CSS/JS，无外部资源），登录后回到 `?next=` 指定的原路径；登出用 `GET /logout` 或 `POST /api/logout`；
 - 冒烟测试需要登录时设置 `SMOKE_PASSWORD`，脚本会自动在登录页填密码。
+
+## §4.17 轻量移动端 `/m` 与通道切换（Android WebView）
+
+`/m` 是同一个 codex-web 服务进程内新增的轻量移动端页面与 API（不是新的服务、不另起 codex/app-server 进程）：
+
+- 访问 `http://<host>:<port>/m`（或 `/m/`）即可；静态文件来自仓库根目录 `mobile/`（可用 `CODEX_WEB_MOBILE_DIR` 覆盖）。
+- `/m` 与无扩展名的 `/m/*` GET 请求回退到 `mobile/index.html`；`/m/` 下的相对资源（`app.js`、`api.js`、`ui.js`、`demo.js`、`base.css`、`screens.css`、`controls.css`、`manifest.webmanifest`、`icons/` 等）直接从 `mobile/` 提供；缺失的带扩展名资源返回 404，不会回退成 HTML。返回 `index.html` 时若其中没有 `<base>`，服务端会补一个 `<base href="/m/" />`，因此直接从 `/m`（无尾斜杠）打开时相对资源与 hash 路由也都正确。
+- `/m/api/*` 不匹配时返回 JSON 404，不会被桌面端的 SPA 回退吞掉。
+- 目标运行环境是 Android WebView（同源、纯 HTTP 内网可用）。`/m` 不依赖 Service Worker 或安全上下文，不要求 Secure cookie。
+- 仅面向 Android，不做 iOS 专用界面。
+
+### 鉴权
+
+`/m` 与 `/m/api/*` **没有**加入公开路径，复用现有密码登录钩子（见 §4.16）：
+
+- 启用 `CODEX_WEB_PASSWORD_HASH` / `CODEX_WEB_PASSWORD_HASH_FILE` 后，未登录访问 `GET /m`（带 `Accept: text/html`）会 302 到 `/login?next=/m`，登录后回到 `/m`；
+- 未登录调用 `/m/api/*` 返回 `401 {"error":"Unauthorized"}`（JSON）；
+- 未启用密码登录时行为与桌面端一致，直接可访问；
+- 会话 cookie `cw_session` 为 HttpOnly + SameSite=Lax，不设 Secure，因此 HTTP 内网直连与 HTTPS 反向代理都能用；服务重启后需重新登录。
+
+### 通道配置（`CODEX_WEB_CHANNELS`）
+
+通道列表由环境变量 `CODEX_WEB_CHANNELS` 提供，内容是 JSON 数组，每项 `{ "id": string, "name": string, "url": string }`（`url` 只接受 http/https，会去掉尾部斜杠）。未设置或解析失败时退回到“本机”一个通道，其 `url` 为当前请求的 origin。
+
+```bash
+export CODEX_WEB_CHANNELS='[
+  {"id":"local","name":"本机","url":"http://192.0.2.10:8215"},
+  {"id":"office","name":"办公室","url":"http://10.0.0.8:8215"},
+  {"id":"prod","name":"生产","url":"https://codex.example.com"}
+]'
+```
+
+`GET /m/api/channels` 返回：
+
+```json
+{
+  "channels": [
+    {"id":"local","name":"本机","url":"http://192.0.2.10:8215","current":true},
+    {"id":"office","name":"办公室","url":"http://10.0.0.8:8215","current":false}
+  ],
+  "current": "local"
+}
+```
+
+- “当前通道”由请求 origin 判定：依次取 `X-Forwarded-Proto` / `X-Forwarded-Host`（存在时），否则用连接协议与 `Host`，再与各通道 `url` 的 origin 比较；第一个匹配的通道标 `current: true`。
+- 如果配置里没有任何通道匹配当前 origin（例如用新 IP 访问），响应会追加一个 `id: "local"` 的当前通道（id 冲突时自动改成 `local-2` 等），保证界面始终有当前项。
+- 切换通道是客户端行为（导航到目标通道的 `/m` 或由 Android 端保存服务器列表）；服务端不代理其他通道的请求。每条通道的登录态属于各自 origin，切换后可能需要重新登录。
+- 无效条目（缺 id/name、非 http(s) url、重复 id）会被忽略并在服务日志中给出 `[mobile]` 警告。
+
+### API 一览
+
+除 `GET /m`、静态资源与 `GET /m/api/channels` 外，其余数据接口复用**当前 codex-web 进程内**的 app-host 连接（同一个 codex app-server，不新起进程），不经过 Owl RPC 端口、不调用 `codex`/app-server 命令行：
+
+- 上游 Electron main 里的 host 服务通过 `patches/app-host-mobile-bridge.patch`（在 host 构造函数末尾挂一行 `globalThis.__codexMobileHost = this`）暴露给同进程的 server；`src/server/mobile-host-adapter.ts` 从 `__codexMobileHost.appServerConnectionRegistry.getConnection("local")` 取连接，只调用文档化的 `sendAppServerRequest` 与内部通知/server-request 注册接口。
+- adapter 是**惰性**的：服务启动后第一次访问数据接口 / SSE 时才 attach（只访问桌面端不会挂载 adapter，也不注册任何移动端处理器）。attach 前若上游 host 还在启动，数据请求最多等待约 4 秒；仍不可用则返回 `503 {"error":"app_host_unavailable"}`。
+- 通知订阅：`item/agentMessage/delta`、`turn/started`、`turn/completed`、`serverRequest/resolved`、`error`（另有 `item/*` 等但当前只处理这些）；server request：`item/commandExecution/requestApproval`、`item/fileChange/requestApproval`、`item/permissions/requestApproval`、`item/tool/requestUserInput`。
+- `/m` **不提供**任意 app-server 方法透传；只暴露下表的少量能力。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/m/api/channels` | 通道列表与当前通道（不依赖 app-host） |
+| GET | `/m/api/health` | 服务可用性：`{ok, appHost, adapterAttached}`；`appHost` 在上游 host 尚未启动时最多等待约 5 秒再返回 `false`，不触发 adapter attach |
+| GET | `/m/api/threads?limit=50` | 线程列表 `{threads:[{id,title,updatedAt,...}]}`，`limit` 默认 50、最大 200；`updatedAt` 为 epoch 毫秒；无 `title` 时用 `preview` 截断兜底，再退回 `"未命名会话"`。底层 `thread/list` 必须带 `modelProviders: []` 与完整 `sourceKinds`（否则 app-server 会过滤掉线程） |
+| GET | `/m/api/threads/:id` | 线程详情：`{thread:{...messages,pending,pendingApprovals}, threadId, messages:[{id,role,text,ts?,createdAt?,turnId?}], pending:[...]}`（同时保留嵌套在 `thread` 里的 messages/pending 以兼容不同客户端）；只映射 `userMessage`/`agentMessage` 文本，reasoning/命令/文件变更等 item 不进入消息列表；不存在的有效 UUID 或非法 id 返回 404 JSON |
+| POST | `/m/api/threads/:id/messages` | 发送消息，body `{text, clientId?}`，返回 `{ok, threadId, turnId}`；`message` 可作 `text` 别名。同一线程已有活动 turn 时返回 409 `{error:"turn_in_progress"}`（adapter 记录 `turn/start` 结果与 `turn/started`/`turn/completed` 事件，不依赖首条 delta 到达）；线程未加载时先 `thread/resume` 重试一次，未知线程返回 404 |
+| GET | `/m/api/threads/:id/events` | SSE 事件流：`ready` / `delta` / `done` / `approval` / `error`，支持 `Last-Event-ID` / `?since=` 重连回放 |
+| POST | `/m/api/approvals/:id` | 处理待决审批/提问，body `{decision:"approve"|"reject", text?}`（别名：`approved`/`rejected`/`accept`/`deny`；`text` 也可写作 `answer`）。命令/文件/权限审批映射为 `{decision:"accept"|"decline"}`；`requestUserInput` 映射为 `{answers:{<questionId>:{answers:[text]}}}`（无 `text` 时用空字符串，`reject` 时回答空集合）；id 不存在或已处理返回 404 `{error:"approval_not_found"}` |
+| GET | `/m/api/models` | 模型列表与当前选择 `{models:[{id,label,name,model,efforts,supportedReasoningEfforts,isDefault,...}], current:{model, effort}}`；`id` 统一为传给 `turn/start`/配置的规范模型名（`model.model`），`label`/`name` 取 `displayName`；`efforts` 是从 `supportedReasoningEfforts`（对象数组）抽出的字符串数组；`current` 来自 `config/read` |
+| POST | `/m/api/settings` | 切换模型/推理强度，body `{model?, effort?}`；通过 `config/batchWrite` 写入 `model` / `model_reasoning_effort` 并 `reloadUserConfig`，随后 `config/read` 回读，返回 `{ok, current:{model, effort}}`；写入的是服务进程 `CODEX_HOME` 下的用户配置 |
+
+### SSE 事件与断线重连
+
+- 事件名：`ready`（连接就绪快照，无 `id`）、`delta`（`{type:"delta", threadId, turnId, itemId?, text}` 增量文本，来自 `item/agentMessage/delta`）、`done`（`{type:"done", threadId, turnId, status, error?}`，来自 `turn/completed`，`status` 常见 `completed`/`interrupted`/`failed`）、`approval`、`error`（`{type:"error", threadId, turnId?, message, error?, ...}`，来自 `error` 通知）。
+- `approval` 事件：`state:"pending"` 时 data 同时给出扁平字段与嵌套对象，如 `{type:"approval", threadId, id, state:"pending", kind:"command"|"fileChange"|"permissions"|"userInput", title, command?, reason?, cwd?, turnId?, itemId?, questions?, permissions?, approval:{...同字段}}`；`state:"resolved"` 时带 `decision?`（`approve`→`accept`、`reject`→`decline`），或由 `serverRequest/resolved` 触发的 `{id, state:"resolved"}`；`serverRequest/resolved` 到达时会用 decline/空回答结清对应的等待 Promise，避免 app-server 永久挂起。
+- `error` 通知只在带 `threadId` 时推送到对应线程；没有 `threadId` 的错误会丢弃（不会广播到所有线程）。
+- 每个线程在服务端内存中保留最近 500 条事件、最长 15 分钟（按先到者淘汰），事件 `id` 按线程递增。
+- 断线重连时浏览器 `EventSource` 会自动带 `Last-Event-ID` 头；也支持 `?since=<id>`。若该 id 仍在缓冲窗口内，服务端只补发缺失事件；若缓冲已淘汰、id 超前（如服务重启）或首次不带 id 连接，`ready` 事件中 `resync: true`，并附带 `activeTurn`（当前活动 turn 与已累积文本）与 `pendingApprovals` 快照，客户端应重新拉取一次线程详情对齐状态。`ready` 还带 `lastEventId`（该线程最新事件号）与 `threadId`。
+- 服务每 15 秒发送一次 SSE 注释心跳（`: ping`）；支持 `X-Accel-Buffering: no` 以便反向代理关闭缓冲。服务重启后内存中的缓冲与活动 turn 状态会丢失，属于已知限制。
+
+### 手动测试命令
+
+```bash
+# 本地隔离实例（端口 18215，CODEX_HOME=/tmp/cw-local-codex，不碰 8214/8215）
+scripts/start-local-dev.sh restart
+BASE=http://127.0.0.1:18215
+
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' "$BASE/m"
+curl -s "$BASE/m/api/channels" | head -c 500; echo
+curl -s "$BASE/m/api/health"; echo
+curl -s "$BASE/m/api/threads?limit=5" | head -c 500; echo
+curl -s "$BASE/m/api/models" | head -c 500; echo
+curl -sN "$BASE/m/api/threads/<threadId>/events" | head -n 20   # 另开终端观察 ready/delta/done
+
+# 端到端探针：复用同一 app-host/app-server 的 thread/list + turn/start + SSE 流
+node scripts/mobile-probe.mjs --base "$BASE"
+node scripts/mobile-probe.mjs --base "$BASE" --send "Reply with exactly: mobile-probe-ok" --verbose
+
+# 启用密码登录时验证：未登录 GET /m 应是 302 到 /login?next=/m；API 应是 401 JSON
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'Accept: text/html' "$BASE/m"
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/m/api/threads"
+```
+
+> 审批/提问的手动触发取决于 `CODEX_HOME` 的 `approval_policy`/沙箱配置：本地 `approval_policy=never`（danger-full-access）时普通命令不会产生 `requestApproval`，因此本机默认环境通常只能验证审批 handler 代码路径与 `POST /m/api/approvals/:id` 的 404/校验行为，无法端到端触发真实审批卡。
+
+### 已知限制
+
+- 只覆盖轻量浏览/对话/审批/模型切换；桌面端的终端、文件树、工作区选择等能力不在 `/m` 中，仍使用桌面端。没有新建线程、中断 turn、steer、归档等入口（只能对已有线程发消息）。
+- 同一线程同一时间只允许一个活动 turn（客户端需在发送期间禁用输入并等待 `done`）；移动端发出的 turn 结束前，其他客户端对同一线程的发送也会被拒绝。
+- **审批路由取舍**：一旦 `/m` 数据接口/SSE 被访问，adapter 就向当前进程的 app-server 连接注册 `commandExecution`/`fileChange`/`permissions` 审批与 `requestUserInput` 的处理器；这些 server request 会先被移动端接管，桌面浏览器标签页收不到原始审批卡（只能通过 `serverRequest/resolved` 得知已处理）。只使用桌面端、从未访问 `/m` 数据接口的部署不受影响；`mcpServer/elicitation/request` 未注册，仍留给桌面端。adapter 在当前进程生命周期内不会卸载：未决审批只有在 `/m` 处理、收到 `serverRequest/resolved` 或进程退出时才会结清，SSE 断开本身不会自动拒绝。
+- 会话历史只映射 `userMessage`/`agentMessage` 文本，reasoning/command/fileChange 等 item 不展示；`thread/read` 一次取回整个线程，长会话较大。
+- `POST /m/api/settings` 通过 `config/batchWrite` 修改当前 `CODEX_HOME` 的用户配置（`model`、`model_reasoning_effort`）并热加载，会影响同一 `CODEX_HOME` 下的其他客户端；模型切换不按线程隔离。
+- 事件缓冲、active turn 与待决审批仅保存在进程内存中，服务重启即丢失；多实例之间不共享。非 `thread/read` 能映射的字段（item 时间戳等）可能缺失。
+- 通道切换不代理、不共享登录态；每个通道独立登录。
+- `GET /m/api/channels` 的当前通道判定信任代理传入的 `X-Forwarded-*` 头，仅用于标注“当前”项，不参与鉴权。
+
+### Android App
+
+`android/` 是零第三方依赖的 Java WebView 客户端（应用名 `Codex Mobile`，包名 `com.zijun.codexmobile`，minSdk 26 / targetSdk 35）。启动页管理服务器（通道）列表，选中后由 WebView 打开 `<url>/m`；返回键优先 WebView 后退，再回通道列表。构建、安装与真机验证清单见 `android/README.md`；APK 构建产物（`android/app/build/`、`local.properties`）不提交到仓库。

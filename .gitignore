@@ -12,3 +12,5 @@ sentry
 statsig-state.json
 statsig-state.json.bak
 verification/**/*.png
+
+.oil-ui/

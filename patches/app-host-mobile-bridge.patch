@@ -1,0 +1,10 @@
+--- a/.vite/build/early-bootstrap-916-d7f9461fabeceed4.js
++++ b/.vite/build/early-bootstrap-916-d7f9461fabeceed4.js
+@@ -195338,6 +195338,7 @@
+               this.hostAppServerManagers,
+               this.hostAppServerAccounts,
+             )),
++            (globalThis.__codexMobileHost = this),
+             (this.daybreakPreferences = new etP({
+               desktopApiOptions: e,
+               fetch: (t, r) => e.applicationNetwork.fetch(t, r),

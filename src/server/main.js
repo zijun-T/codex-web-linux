@@ -17,6 +17,8 @@ const multipart_1 = __importDefault(require("@fastify/multipart"));
 const static_1 = __importDefault(require("@fastify/static"));
 const module_1 = require("./module");
 const auth_1 = require("./auth");
+const mobile_1 = require("./mobile");
+const mobile_host_adapter_1 = require("./mobile-host-adapter");
 const process_versions_1 = require("./electron/process-versions");
 const structured_clone_1 = require("@ungap/structured-clone");
 const message_port_1 = require("./electron/message-port");
@@ -150,6 +152,18 @@ async function startIpcBridgeServer(options) {
         limits: {
             fileSize: Infinity,
         },
+    });
+    // `/m` mobile UI + `/m/api/*`. Registered after the auth hook so all mobile
+    // routes are covered by the same password login as the desktop client, and
+    // before the root static/not-found handling so `/m/*` keeps its own
+    // fallback rules.
+    // Adapter resolution is lazy: the upstream Electron main (which owns the
+    // single app-host/app-server connection) is only required after Fastify
+    // starts listening, so the getter is evaluated on the first data request.
+    // Desktop-only usage therefore never registers mobile handlers.
+    (0, mobile_1.registerMobileRoutes)(app, {
+        adapter: () => (0, mobile_host_adapter_1.isMobileHostAvailable)() ? (0, mobile_host_adapter_1.createMobileHostAdapter)() : null,
+        hostAvailable: mobile_host_adapter_1.isMobileHostAvailable,
     });
     const uploadRoot = await promises_1.default.mkdtemp(node_path_1.default.join(node_os_1.default.tmpdir(), "codex-web-uploads-"));
     app.post("/__backend/upload", async (request, reply) => {

@@ -161,6 +161,12 @@ C("app-host-browser-windows",
   and has(f916, "x.createPrimaryWindow({ show: !1 })")
   and lacks(f916, "for (let t of ((C = e), th.BrowserWindow.getAllWindows()))"))
 
+C("app-host-mobile-bridge",
+  "916 host 服务构造末尾暴露 globalThis.__codexMobileHost 供 /m adapter 复用同一 app-server",
+  has(f916, "(globalThis.__codexMobileHost = this),")
+  and has(f916, "this.appServerConnectionRegistry = new tv.Qjw()")
+  and has(f916, "bindManagerRendererPort(e, t, r, i)"))
+
 f340t = "webview/assets/async/340857.23bd43c672.js"
 f619 = "webview/assets/async/619901.8ef293e44b.js"
 f784 = "webview/assets/async/784169.cf32471514.js"
