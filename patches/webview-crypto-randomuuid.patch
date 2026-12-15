@@ -1,0 +1,42 @@
+--- a/webview/index.html
++++ b/webview/index.html
+@@ -1,6 +1,39 @@
+ <!doctype html>
+ <html lang="en" data-build="<!-- PROD_BUILD_TAG_HERE -->">
+   <head>
++    <script>
++      /* Plain-HTTP LAN access is not a secure context, so crypto.randomUUID is
++         absent while the renderer depends on it during startup. */
++      (function () {
++        var c = window.crypto;
++        if (!c || typeof c.randomUUID === "function") return;
++        if (typeof c.getRandomValues !== "function") return;
++        Object.defineProperty(c, "randomUUID", {
++          configurable: true,
++          writable: true,
++          value: function () {
++            var b = new Uint8Array(16);
++            c.getRandomValues(b);
++            b[6] = (b[6] & 0x0f) | 0x40;
++            b[8] = (b[8] & 0x3f) | 0x80;
++            var h = [];
++            for (var i = 0; i < 16; i++)
++              h.push((b[i] + 0x100).toString(16).slice(1));
++            return (
++              h.slice(0, 4).join("") +
++              "-" +
++              h.slice(4, 6).join("") +
++              "-" +
++              h.slice(6, 8).join("") +
++              "-" +
++              h.slice(8, 10).join("") +
++              "-" +
++              h.slice(10, 16).join("")
++            );
++          },
++        });
++      })();
++    </script>
+     <meta name="referrer" content="origin" />
+     <!-- PROD_BASE_TAG_HERE -->
+     <base href="/" />

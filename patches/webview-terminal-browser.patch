@@ -1,0 +1,80 @@
+--- a/webview/assets/async/340857.23bd43c672.js
++++ b/webview/assets/async/340857.23bd43c672.js
+@@ -1193,7 +1193,7 @@
+         s = (0, r.Ul)(p.t1),
+         c = "ready" === (0, r.Ul)(S.HO);
+       o[0] !== c || o[1] !== i || o[2] !== s
+-        ? ((e = s && c && (0, x.canOpenTerminalPanelTab)(i)),
++        ? ((e = c && (0, x.canOpenTerminalPanelTab)(i)),
+           (o[0] = c),
+           (o[1] = i),
+           (o[2] = s),
+@@ -2417,7 +2417,7 @@
+         tM = (0, i.Ul)(e$ && tU ? Z.yb : null),
+         tE = (0, i.Ul)(e$ && tU && tM?.metrics == null ? Z.xK : null);
+       eL[23] !== eH || eL[24] !== eR
+-        ? ((Q = eH && (0, es.canOpenTerminalPanelTab)(eR)),
++        ? ((Q = !!(0, es.canOpenTerminalPanelTab)(eR)),
+           (eL[23] = eH),
+           (eL[24] = eR),
+           (eL[25] = Q))
+@@ -2829,7 +2829,7 @@
+                       icon: (0, a.jsx)(U._dX, {}),
+                       keyboardShortcut: ts,
+                       onSelect: tV,
+-                      requiresCodexAccess: !0,
++                      requiresCodexAccess: !1,
+                       title: eN.formatMessage({
+                         id: "thread.sidePanel.newTab.terminal.title",
+                         defaultMessage: "Terminal",
+--- a/webview/assets/async/619901.8ef293e44b.js
++++ b/webview/assets/async/619901.8ef293e44b.js
+@@ -1965,7 +1965,7 @@
+         o = (0, r.Ul)(f.t1),
+         d = "ready" === (0, r.Ul)(T.HO);
+       s[0] !== d || s[1] !== i || s[2] !== o
+-        ? ((e = o && d && (0, j.canOpenTerminalPanelTab)(i)),
++        ? ((e = d && (0, j.canOpenTerminalPanelTab)(i)),
+           (s[0] = d),
+           (s[1] = i),
+           (s[2] = o),
+--- a/webview/assets/async/784169.cf32471514.js
++++ b/webview/assets/async/784169.cf32471514.js
+@@ -2290,7 +2290,7 @@
+         tM = (0, i.Ul)(eY && tS ? Q.yb : null),
+         tL = (0, i.Ul)(eY && tS && tM?.metrics == null ? Q.xK : null);
+       eN[23] !== eJ || eN[24] !== eR
+-        ? (($ = eJ && (0, es.canOpenTerminalPanelTab)(eR)),
++        ? (($ = !!(0, es.canOpenTerminalPanelTab)(eR)),
+           (eN[23] = eJ),
+           (eN[24] = eR),
+           (eN[25] = $))
+@@ -2702,7 +2702,7 @@
+                       icon: (0, a.jsx)(S._dX, {}),
+                       keyboardShortcut: ts,
+                       onSelect: tG,
+-                      requiresCodexAccess: !0,
++                      requiresCodexAccess: !1,
+                       title: eF.formatMessage({
+                         id: "thread.sidePanel.newTab.terminal.title",
+                         defaultMessage: "Terminal",
+--- a/webview/assets/async/916431.9ec7bb5138.js
++++ b/webview/assets/async/916431.9ec7bb5138.js
+@@ -18095,7 +18095,7 @@
+         tU = (0, s.Ul)(eW && tM ? X.yb : null),
+         tE = (0, s.Ul)(eW && tM && tU?.metrics == null ? X.xK : null);
+       eR[23] !== eZ || eR[24] !== eG
+-        ? ((J = eZ && (0, eo.canOpenTerminalPanelTab)(eG)),
++        ? ((J = !!(0, eo.canOpenTerminalPanelTab)(eG)),
+           (eR[23] = eZ),
+           (eR[24] = eG),
+           (eR[25] = J))
+@@ -18507,7 +18507,7 @@
+                       icon: (0, a.jsx)(M._dX, {}),
+                       keyboardShortcut: to,
+                       onSelect: tB,
+-                      requiresCodexAccess: !0,
++                      requiresCodexAccess: !1,
+                       title: eF.formatMessage({
+                         id: "thread.sidePanel.newTab.terminal.title",
+                         defaultMessage: "Terminal",

@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# codex-web-linux: fetch/unpack the upstream ChatGPT desktop app.
+#
+# Default source is a locally downloaded official Linux .deb (no network):
+#   /tmp/chatgpt.deb, or CODEX_WEB_DEB=/path/to/ChatGPT.deb
+# Optional sources:
+#   CODEX_APP_SOURCE=download   download the official Linux .deb; with
+#                               APP_VERSION set it uses the versioned URL,
+#                               without it uses the "latest" channel;
+#                               CODEX_WEB_DEB_URL overrides the URL entirely
+#   CODEX_APP_SOURCE=macos-zip  legacy upstream macOS zip flow
+set -euxo pipefail
+
+cd "$(dirname "$0")/.."
+
+# Prefer the Node 24 toolchain used by this port, then the project bins.
+for node_dir in "${CODEX_WEB_NODE_DIR:-}" "$HOME/.local/node24/bin"; do
+  if [[ -n "$node_dir" && -x "$node_dir/node" ]]; then
+    export PATH="$node_dir:$PATH"
+    break
+  fi
+done
+export PATH="$PWD/node_modules/.bin:$PATH"
+
+APP_SOURCE="${CODEX_APP_SOURCE:-local}"
+APP_VERSION="${APP_VERSION:-}"
+DEB_PATH="${CODEX_WEB_DEB:-/tmp/chatgpt.deb}"
+RESOURCES_IN_DEB="usr/lib/chatgpt/resources"
+DEB_BASE_URL="https://persistent.oaistatic.com/codex-app-prod/linux/deb"
+DEB_LATEST_URL="${DEB_BASE_URL}/latest/chatgpt_amd64.deb"
+
+TEMP_DIR=""
+cleanup() {
+  if [[ -n "$TEMP_DIR" ]]; then
+    rm -rf "$TEMP_DIR"
+  fi
+}
+trap cleanup EXIT
+
+if [[ "$APP_SOURCE" == "macos-zip" ]]; then
+  : "${APP_VERSION:?APP_VERSION is required when CODEX_APP_SOURCE=macos-zip}"
+  TEMP_DIR="$(mktemp -d)"
+  curl -fL --retry 3 -o "$TEMP_DIR/file.zip" \
+    "https://persistent.oaistatic.com/codex-app-prod/ChatGPT-darwin-arm64-$APP_VERSION.zip"
+  HOSTED_CODEX_APP_ZIP="$TEMP_DIR/file.zip" APP_VERSION="$APP_VERSION" \
+    bash ./scripts/prepare_asar
+  exit 0
+fi
+
+if [[ "$APP_SOURCE" == "download" ]]; then
+  REQUESTED_VERSION="$APP_VERSION"
+  if [[ -n "${CODEX_WEB_DEB_URL:-}" ]]; then
+    DEB_URL="$CODEX_WEB_DEB_URL"
+  elif [[ -n "$APP_VERSION" ]]; then
+    DEB_URL="${DEB_BASE_URL}/pool/main/c/chatgpt/chatgpt_${APP_VERSION}_amd64.deb"
+  else
+    DEB_URL="$DEB_LATEST_URL"
+  fi
+  echo "Downloading ChatGPT deb from $DEB_URL"
+  TEMP_DIR="$(mktemp -d)"
+  curl -fL --retry 3 -o "$TEMP_DIR/chatgpt.deb" "$DEB_URL"
+  DEB_PATH="$TEMP_DIR/chatgpt.deb"
+
+  # Validate the downloaded package before using it.
+  if [[ ! -s "$DEB_PATH" ]]; then
+    echo "error: downloaded file is empty or missing: $DEB_PATH (url=$DEB_URL)" >&2
+    exit 1
+  fi
+  DEB_PACKAGE="$(dpkg-deb -f "$DEB_PATH" Package 2>/dev/null || true)"
+  DEB_PKG_VERSION="$(dpkg-deb -f "$DEB_PATH" Version 2>/dev/null || true)"
+  DEB_ARCH="$(dpkg-deb -f "$DEB_PATH" Architecture 2>/dev/null || true)"
+  HOST_ARCH="$(dpkg --print-architecture 2>/dev/null || true)"
+  if [[ -z "$HOST_ARCH" ]]; then
+    case "$(uname -m)" in
+      x86_64 | amd64) HOST_ARCH="amd64" ;;
+      aarch64 | arm64) HOST_ARCH="arm64" ;;
+      *) HOST_ARCH="$(uname -m)" ;;
+    esac
+  fi
+  if [[ "$DEB_PACKAGE" != "chatgpt" ]]; then
+    echo "error: downloaded file is not the ChatGPT deb (Package='${DEB_PACKAGE:-<missing>}', url=$DEB_URL)" >&2
+    exit 1
+  fi
+  if [[ -z "$DEB_ARCH" || "$DEB_ARCH" != "$HOST_ARCH" ]]; then
+    echo "error: downloaded deb architecture '${DEB_ARCH:-<missing>}' does not match host architecture '$HOST_ARCH' (url=$DEB_URL)" >&2
+    exit 1
+  fi
+  if [[ -z "$DEB_PKG_VERSION" ]]; then
+    echo "error: could not read Version from downloaded deb (url=$DEB_URL)" >&2
+    exit 1
+  fi
+  if [[ -n "$REQUESTED_VERSION" && "$DEB_PKG_VERSION" != "$REQUESTED_VERSION" ]]; then
+    echo "error: downloaded deb version '$DEB_PKG_VERSION' does not match requested APP_VERSION '$REQUESTED_VERSION' (url=$DEB_URL)" >&2
+    exit 1
+  fi
+  echo "Validated ChatGPT deb: version=$DEB_PKG_VERSION architecture=$DEB_ARCH package=$DEB_PACKAGE"
+  APP_VERSION="$DEB_PKG_VERSION"
+fi
+
+if [[ "$APP_SOURCE" != "local" && "$APP_SOURCE" != "download" ]]; then
+  echo "unknown CODEX_APP_SOURCE=$APP_SOURCE (expected local|download|macos-zip)" >&2
+  exit 1
+fi
+
+if [[ ! -f "$DEB_PATH" ]]; then
+  echo "error: $DEB_PATH not found." >&2
+  echo "Download the official Linux .deb first, or set CODEX_WEB_DEB=/path/to/file.deb," >&2
+  echo "or use CODEX_APP_SOURCE=download (APP_VERSION=<version> optional; defaults to latest)." >&2
+  exit 1
+fi
+
+# Read the version from the package itself instead of hardcoding it.
+APP_VERSION="${APP_VERSION:-$(dpkg-deb -f "$DEB_PATH" Version)}"
+echo "Preparing ChatGPT $APP_VERSION from $DEB_PATH"
+
+# Extract only the resources codex-web consumes. app.asar.unpacked must land
+# next to app.asar, otherwise `asar extract` dies with ENOENT on native modules.
+rm -rf scratch/deb
+mkdir -p scratch/deb
+dpkg-deb --fsys-tarfile "$DEB_PATH" | tar -x -C scratch/deb --wildcards \
+  "./${RESOURCES_IN_DEB}/app.asar" \
+  "./${RESOURCES_IN_DEB}/webview.asar" \
+  "./${RESOURCES_IN_DEB}/app.asar.unpacked/*"
+
+APP_RESOURCES="$PWD/scratch/deb/${RESOURCES_IN_DEB}"
+test -f "$APP_RESOURCES/app.asar"
+test -f "$APP_RESOURCES/webview.asar"
+test -d "$APP_RESOURCES/app.asar.unpacked"
+
+CODEX_APP_RESOURCES="$APP_RESOURCES" APP_VERSION="$APP_VERSION" \
+  bash ./scripts/prepare_asar

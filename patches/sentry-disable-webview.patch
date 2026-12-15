@@ -1,0 +1,10 @@
+--- a/webview/assets/async/448563.1b7af03fb0.js
++++ b/webview/assets/async/448563.1b7af03fb0.js
+@@ -424571,6 +424571,7 @@
+           delete e.initialScope,
+           t(e));
+       })({
++        enabled: !1,
+         beforeBreadcrumb: n2.SKH,
+         beforeSend: (e, t) => ((0, n6.w)(e), (0, n4.tM)(e, t)),
+         stackParser: (e, ...t) => tG((0, n6.L)(e), ...t),

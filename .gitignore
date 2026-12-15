@@ -1,0 +1,14 @@
+
+artifact-sessions/
+*.bak
+*.bak-*
+.env
+.env.*
+# Linux port working files
+*.log
+node_modules/
+scratch*/
+sentry
+statsig-state.json
+statsig-state.json.bak
+verification/**/*.png

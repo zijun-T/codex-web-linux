@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# 8215-only codex launcher.
+#
+# The host restricts unprivileged user namespaces via AppArmor
+# (kernel.apparmor_restrict_unprivileged_userns=1), so codex's bwrap sandbox
+# fails with "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted".
+# Running the 8215 instance with sandbox_mode=danger-full-access lets shell
+# commands execute without bwrap. This is injected as a CLI override for the
+# 8215 service only (via CODEX_CLI_PATH in codex-web-linux.service); the shared
+# ~/.codex/config.toml and the 8214 instance are untouched.
+CODEX_BIN="${CODEX_BIN:-$HOME/.local/bin/codex}"
+exec "$CODEX_BIN" -c 'sandbox_mode="danger-full-access"' "$@"

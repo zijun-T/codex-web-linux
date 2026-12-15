@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+import os, re, sys
+
+R = "scratch/asar/"
+
+
+def read(p):
+    return open(R + p, encoding="utf-8", errors="surrogateescape").read()
+
+
+def has(p, s):
+    return s in read(p)
+
+
+def lacks(p, s):
+    return s not in read(p)
+
+
+f448 = "webview/assets/async/448563.1b7af03fb0.js"
+f925 = "webview/assets/async/925098.579bf446a9.js"
+f868 = ".vite/build/early-bootstrap-868-d33c45db72eb3ef9.js"
+f916 = ".vite/build/early-bootstrap-916-d7f9461fabeceed4.js"
+fhost = ".vite/build/app-server-host.js"
+findex = "webview/index.html"
+f126 = "webview/assets/async/126753.6e69b8e2d3.js"
+f650 = "webview/assets/async/650231.1e5ae2aa68.js"
+f386 = "webview/assets/async/386502.463c4ece70.js"
+f418 = "webview/assets/async/418752.147ed38093.js"
+f230 = "webview/assets/async/230294.1ef19c7d5b.js"
+f807 = "webview/assets/async/807590.f0d50a69aa.js"
+f923 = "webview/assets/async/923553.d05a4d737c.js"
+fpreload = ".vite/build/preload.js"
+fworker = ".vite/build/worker.js"
+
+checks = []
+
+
+def C(patch, desc, ok):
+    checks.append((patch, desc, bool(ok)))
+
+
+C("webview-remove-csp",
+  "index.html 无 Content-Security-Policy / default-src none",
+  lacks(findex, "Content-Security-Policy") and lacks(findex, "default-src 'none'"))
+
+C("webview-style",
+  "index.html 含 safe-header-left 变量 + 启动 logo overflow:hidden + 448563 新 hash 引用",
+  has(findex, "--spacing-token-safe-header-left: 0px;")
+  and has(findex, "overflow: hidden;")
+  and has(findex, 'content="/assets/async/448563.1b7af03fb0.js"'))
+
+C("webview-preload",
+  'index.html 注入 <base href="/"> 与 preload.js module script',
+  has(findex, '<base href="/" />')
+  and has(findex, '<script type="module" src="./assets/preload.js"></script>')
+  and read(findex).count("assets/preload.js") == 1)
+
+C("webview-favicon",
+  "index.html 含 favicon link 且 webview/favicon.svg 存在",
+  has(findex, '<link rel="icon" type="image/svg+xml" href="./favicon.svg" />')
+  and os.path.exists(R + "webview/favicon.svg"))
+
+C("webview-pwa",
+  "index.html 含 manifest link 且 manifest.json、pwa-icon-512.png 存在",
+  has(findex, '<link rel="manifest" href="/manifest.json" />')
+  and os.path.exists(R + "webview/manifest.json")
+  and os.path.exists(R + "webview/assets/pwa-icon-512.png"))
+
+C("webview-crypto-randomuuid",
+  "index.html 含 randomUUID polyfill（非安全上下文）",
+  has(findex, 'Object.defineProperty(c, "randomUUID"')
+  and has(findex, "crypto.randomUUID"))
+
+C("webview-thread-title",
+  "126753 含 hostedThreadTitle 并设置 document.title",
+  has(f126, "hostedThreadTitle")
+  and has(f126, "document.title = `${title} | Codex`"))
+
+C("webview-initial-route",
+  "448563 初始路由/导航回调/初始侧栏状态生效",
+  has(f448, "C ?? [window.__ELECTRON_SHIM__.initialRoute]")
+  and has(f448, "onMemoryNavigationChanged")
+  and has(f448, "return window.__ELECTRON_SHIM__.initialSidebarState;"))
+
+C("webview-electron-shim-close-sidebar",
+  "925098 暴露 __ELECTRON_SHIM__.closeSidebar",
+  has(f925, "window.__ELECTRON_SHIM__.closeSidebar = () => {"))
+
+C("webview-prosemirror-inputmode",
+  "868961 含 pointerInput/setPointerInput/inputmode:none 逻辑",
+  has("webview/assets/async/868961.35670e016a.js", "pointerInput = false")
+  and has("webview/assets/async/868961.35670e016a.js",
+          "setPointerInput = (enabled) => {")
+  and has("webview/assets/async/868961.35670e016a.js", 'inputmode: "none"'))
+
+C("webview-use-atfs-for-local-files",
+  "448563 去掉 app://fs 前缀（本地文件走 atfs）",
+  lacks(f448, "app://fs${"))
+
+C("webview-statsig-override-adapter",
+  "448563 将 overrideAdapter 注入 Statsig 初始化",
+  has(f448, "overrideAdapter: window.__ELECTRON_SHIM__.overrideAdapter"))
+
+C("webview-statsig-bootstrap-retry",
+  "448563 首次 bootstrap 失败即回退（request >= 0）",
+  has(f448, "i.request >= 0") and lacks(f448, "i.request >= 5"))
+
+C("webview-prompt-search-param",
+  "三文件 ?prompt= 搜索参数回填生效",
+  has(f386, 'urlPrompt: new URLSearchParams(ek.search).get("prompt") ?? void 0')
+  and has(f418, 't.prefillPrompt ?? new URLSearchParams(P.search).get("prompt")')
+  and has(f650, 't.prefillPrompt ?? new URLSearchParams(x.search).get("prompt")'))
+
+
+def sentry_dsn(p):
+    return len(re.findall(r"enabled: !1,\n\s+dsn:", read(p)))
+
+
+def sentry_ipc(p):
+    return len(re.findall(r"enabled: !1,\n\s+ipcMode: a\.QU\.Classic,", read(p)))
+
+
+C("sentry-disable-shell",
+  "worker.js/app-server-host 在 dsn 前、early-868 在 ipcMode 前插入 enabled:!1",
+  sentry_dsn(fworker) >= 1 and sentry_dsn(fhost) >= 1 and sentry_ipc(f868) >= 1)
+
+C("sentry-disable-webview",
+  "448563 webview Sentry 初始化前插入 enabled:!1（beforeBreadcrumb）",
+  len(re.findall(r"enabled: !1,\n\s+beforeBreadcrumb:", read(f448))) >= 1)
+
+C("preload-disable-device-check",
+  "preload.js deviceCheckSupported 固定 false",
+  has(fpreload, "deviceCheckSupported: false,")
+  and lacks(fpreload, '"darwin" === process.platform && "arm64" === process.arch'))
+
+C("webview-safe-header-left",
+  "925098 安全区左偏移固定 0px",
+  has(f925, 'ny = "0px",') and lacks(f925, "tc.left / ts + 6"))
+
+
+def enc_ok(p, allow_legacy=0):
+    s = read(p)
+    return (s.count('encodingLevel = "jsonCompatible";') == 1
+            and s.count('encodingLevel = "structuredClonable";') == allow_legacy)
+
+
+C("app-host-json-rpc",
+  "230294/807590/923553/app-server-host 的 encodingLevel 改 jsonCompatible；early-868 目标类改 jsonCompatible 且保留 1 处上游未改的另一类",
+  all(enc_ok(x) for x in [f230, f807, f923, fhost])
+  and enc_ok(f868, allow_legacy=1)
+  and has(f868, 'class s {\n        beginSend;\n        onSendFailure;\n        encodingLevel = "jsonCompatible";'))
+
+C("webview-app-host-services",
+  "448563 合并 __ELECTRON_SHIM__.services 到 appServices",
+  has(f448, "...(await eO.appHost.services),")
+  and has(f448, "...window.__ELECTRON_SHIM__?.services,"))
+
+C("app-host-browser-windows",
+  "916 注册 setRendererWindowFactory 并创建主窗口",
+  has(f916, "globalThis.__codexElectronIpcBridge?.setRendererWindowFactory(() =>")
+  and has(f916, "x.createPrimaryWindow({ show: !1 })")
+  and lacks(f916, "for (let t of ((C = e), th.BrowserWindow.getAllWindows()))"))
+
+f340t = "webview/assets/async/340857.23bd43c672.js"
+f619 = "webview/assets/async/619901.8ef293e44b.js"
+f784 = "webview/assets/async/784169.cf32471514.js"
+f916t = "webview/assets/async/916431.9ec7bb5138.js"
+
+
+def terminal_entry_ok(p):
+    s = read(p)
+    return bool(re.search(r"terminalTabType[\s\S]{0,320}requiresCodexAccess: !1", s))
+
+
+C("webview-terminal-browser",
+  "浏览器可用终端入口：去掉 coding-mode/access 门控，Terminal 菜单项不要求 codex access",
+  has(f619, "e = d && (0, j.canOpenTerminalPanelTab)(i)")
+  and has(f784, "$ = !!(0, es.canOpenTerminalPanelTab)(eR)")
+  and has(f340t, "Q = !!(0, es.canOpenTerminalPanelTab)(eR)")
+  and has(f916t, "J = !!(0, eo.canOpenTerminalPanelTab)(eG)")
+  and all(terminal_entry_ok(x) for x in [f340t, f784, f916t]))
+
+fails = 0
+for p, d, ok in checks:
+    print(("PASS " if ok else "FAIL ") + p.ljust(42) + " :: " + d)
+    if not ok:
+        fails += 1
+print("\nSUMMARY: %d checks, %d passed, %d failed" %
+      (len(checks), len(checks) - fails, fails))
+sys.exit(1 if fails else 0)

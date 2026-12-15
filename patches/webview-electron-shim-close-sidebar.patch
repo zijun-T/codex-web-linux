@@ -1,0 +1,12 @@
+--- a/webview/assets/async/925098.579bf446a9.js
++++ b/webview/assets/async/925098.579bf446a9.js
+@@ -37262,6 +37262,9 @@
+             (eA[3] = eE))
+           : (eE = eA[3]),
+         (ek = eE),
++        (window.__ELECTRON_SHIM__.closeSidebar = () => {
++          (0, tR.pK)(eF, !1, { animate: t });
++        }),
+         (0, tL.K)("toggleSidebar", ek),
+         eA[4] !== eP || eA[5] !== eF || eA[6] !== t
+           ? ((ej = [eP, eF, t]),
