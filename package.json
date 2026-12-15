@@ -25,7 +25,8 @@
     "server": "CODEX_CLI_PATH=$(which codex) node src/server/main.js",
     "precompress": "node scripts/precompress-assets.mjs",
     "smoke": "node scripts/smoke-test.mjs",
-    "upgrade": "node scripts/upgrade.mjs"
+    "upgrade": "node scripts/upgrade.mjs",
+    "set-password": "node scripts/set-password.mjs"
   },
   "repository": "git@github.com:0xcaff/codex-web.git",
   "author": "martin <martincharles07@gmail.com>",

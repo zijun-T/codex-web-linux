@@ -48,3 +48,17 @@ Treat access to the port as equivalent to a shell as the service user.
 
 Please report security issues through GitHub's private vulnerability reporting
 for this repository rather than a public issue.
+
+
+## Optional password login
+
+The server can be protected with a single password by setting
+`CODEX_WEB_PASSWORD_HASH` (see `scripts/set-password.mjs`). When it is unset,
+the service is unauthenticated as described above. With a password set, every
+route (including `/@fs/`, static assets and the IPC WebSocket) requires a
+session cookie; the login page and `/api/login` stay public.
+
+The source port remains plain HTTP: over the LAN this means passwords and
+session cookies can be captured by someone on the same network. That trade-off
+is deliberate for the intended private-LAN deployment; use a TLS reverse proxy
+or a tunnel if that is not acceptable.

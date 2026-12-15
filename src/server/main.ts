@@ -18,6 +18,7 @@ import Fastify from "fastify";
 import fastifyMultipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import { installModuleAliasHook } from "./module";
+import { createPasswordAuth } from "./auth";
 import { installElectronProcessVersions } from "./electron/process-versions";
 import { serialize, deserialize } from "@ungap/structured-clone";
 import {
@@ -357,6 +358,14 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
   const bridgeState = getIpcMainBridgeState();
   const app = Fastify({ logger: false });
   const websocketServer = new WebSocketServer({ noServer: true });
+  const passwordAuth = createPasswordAuth();
+  passwordAuth.register(app);
+  if (!passwordAuth.enabled) {
+    console.log(
+      "[auth] password login disabled (set CODEX_WEB_PASSWORD_HASH to enable)",
+    );
+  }
+
 
   await app.register(fastifyMultipart, {
     limits: {
@@ -481,6 +490,12 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
     const host = request.headers.host ?? "localhost";
     const url = new URL(requestUrl, `http://${host}`);
     if (url.pathname !== "/__backend/ipc") {
+      socket.destroy();
+      return;
+    }
+
+    if (!passwordAuth.isAuthorized(request)) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       socket.destroy();
       return;
     }

@@ -786,3 +786,22 @@ CHROME_PATH=/usr/bin/chromium node scripts/smoke-test.mjs http://127.0.0.1:8216/
 - `scripts/precompress-assets.mjs` 对大文件（≥1 MB）使用 Brotli quality 9，其余保持 5，可用 `BROTLI_QUALITY` 覆盖；`--force` 强制重建全部 `.br`。主包 `448563…js` 由 3.13 MB 降到 2.91 MB。
 - `src/server/main.ts` 在返回的 `index.html` 中为 `codex-primary-runtime-preload` 指向的 chunk 注入 `<link rel="modulepreload">`，让主包从 HTML 解析阶段就开始下载（实测开始时间 227 ms → 24 ms，局域网首屏约 7.6 s → 5.6 s）。
 - 真正把主包拆成按需加载需要在官方 webview 的源码/构建层做代码分割，本仓库只有官方构建产物，不能安全完成：主包被启动链 `import()` 依赖，屏蔽该包会导致白屏（`Failed to fetch dynamically imported module`）。此限制在 FE 侧无法绕过。
+
+
+## §4.16 可选：密码登录（默认关闭）
+
+默认不设环境变量时完全保持旧行为（无登录）。启用：
+
+```bash
+read -rs PW && printf '%s' "$PW" | node scripts/set-password.mjs
+# 输出 scrypt$N$r$p$salt$hash，写入 unit 的 Environment=CODEX_WEB_PASSWORD_HASH=...
+```
+
+或在 unit 里用 `Environment=CODEX_WEB_PASSWORD_HASH_FILE=/path/to/hash` 引用文件。实现要点：
+
+- 除 `/login`、`/api/login`、`/api/logout`、`/logout`、`/favicon.*` 外，所有路由都需要会话，包括 `/@fs/`、`/assets/*`、`index` 及 WebSocket `/__backend/ipc` 握手；
+- 密码以 scrypt 哈希保存（脚本生成），校验用常量时间比较；每分钟同一来源（优先 `CF-Connecting-IP`，否则直连 IP）失败 5 次后返回 429；
+- 会话是服务端内存中的随机 token，cookie `cw_session` 为 HttpOnly + SameSite=Lax，默认 30 天（`CODEX_WEB_SESSION_TTL_MS` 可调）；服务重启后需要重新登录；
+- 源端口保持 HTTP，不强制 HTTPS（内网直连友好）；cookie 不设 Secure，因此 HTTP 直连和经 Cloudflare 的 HTTPS 都能用。同网段可嗅探密码与 cookie，这是按“内网、低安全要求”接受的取舍；
+- 登录页是自包含 HTML（内联 CSS/JS，无外部资源），登录后回到 `?next=` 指定的原路径；登出用 `GET /logout` 或 `POST /api/logout`；
+- 冒烟测试需要登录时设置 `SMOKE_PASSWORD`，脚本会自动在登录页填密码。

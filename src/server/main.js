@@ -16,6 +16,7 @@ const fastify_1 = __importDefault(require("fastify"));
 const multipart_1 = __importDefault(require("@fastify/multipart"));
 const static_1 = __importDefault(require("@fastify/static"));
 const module_1 = require("./module");
+const auth_1 = require("./auth");
 const process_versions_1 = require("./electron/process-versions");
 const structured_clone_1 = require("@ungap/structured-clone");
 const message_port_1 = require("./electron/message-port");
@@ -140,6 +141,11 @@ async function startIpcBridgeServer(options) {
     const bridgeState = getIpcMainBridgeState();
     const app = (0, fastify_1.default)({ logger: false });
     const websocketServer = new ws_1.WebSocketServer({ noServer: true });
+    const passwordAuth = (0, auth_1.createPasswordAuth)();
+    passwordAuth.register(app);
+    if (!passwordAuth.enabled) {
+        console.log("[auth] password login disabled (set CODEX_WEB_PASSWORD_HASH to enable)");
+    }
     await app.register(multipart_1.default, {
         limits: {
             fileSize: Infinity,
@@ -234,6 +240,11 @@ async function startIpcBridgeServer(options) {
         const host = request.headers.host ?? "localhost";
         const url = new URL(requestUrl, `http://${host}`);
         if (url.pathname !== "/__backend/ipc") {
+            socket.destroy();
+            return;
+        }
+        if (!passwordAuth.isAuthorized(request)) {
+            socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
             socket.destroy();
             return;
         }

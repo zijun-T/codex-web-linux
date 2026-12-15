@@ -22,6 +22,7 @@ const url =
   process.argv.find((arg) => /^https?:\/\//.test(arg)) ??
   process.env.SMOKE_URL ??
   "http://127.0.0.1:8215/";
+const loginPassword = process.env.SMOKE_PASSWORD ?? "";
 
 const chromeCandidates = [
   process.env.CHROME_PATH,
@@ -77,7 +78,24 @@ function assert(condition, message) {
 try {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
 
+  if (loginPassword) {
+    const loginBox = await page.$('input[name="password"]');
+    if (loginBox) {
+      await page.type('input[name="password"]', loginPassword);
+      await Promise.all([
+        page
+          .waitForNavigation({ waitUntil: "domcontentloaded", timeout: 120000 })
+          .catch(() => null),
+        page.click('button[type="submit"]'),
+      ]);
+    }
+  }
+
   await check("shell renders", async () => {
+    assert(
+      !(await page.$('input[name="password"]')),
+      "login page is still shown (set SMOKE_PASSWORD when auth is enabled)",
+    );
     await page.waitForFunction(
       () => document.body.innerText.includes("What should we work on?"),
       { timeout: 120000 },
