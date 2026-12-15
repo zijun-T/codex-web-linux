@@ -601,8 +601,12 @@ app-host / app-server）验证：
 - [ ] 审批 server request 端到端（本地 `approval_policy=never`，未触发真实
   审批；handler 已按 §5.2 注册并可按 `/m/api/approvals/:id` 应答，形状来自
   webview 代码，尚待真实环境验证）。
-- [ ] 新建线程（`thread/start`）经 /m 的入口（当前 `/m` 无新建线程路由；
-  adapter 未暴露；`turn/start` / `thread/read` / `thread/list` 已实测）。
+- [x] 新建线程：`POST /m/api/threads`（body `{cwd?, model?}`）→ adapter `startThread` →
+  `thread/start`，返回 `{ok, threadId}`；本机实测 `{}` 创建成功并可继续发消息。
+- [x] 中断生成：`POST /m/api/threads/:id/interrupt`（`{turnId?}`）→ `turn/interrupt`，
+  本机实测运行中的 turn 被中断并返回 200。
+- [ ] 真机运行验证（本机无 KVM / 模拟器；Android 客户端通过 `assembleDebug`、
+  manifest/静态检查与本地协议级脚本验证）。
 
 复现命令：
 

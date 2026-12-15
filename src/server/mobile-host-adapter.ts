@@ -677,6 +677,65 @@ export function createMobileHostAdapter(): MobileHostAdapterWithProbe {
       return { turnId };
     },
 
+    async startThread(options: { cwd?: string; model?: string }): Promise<{ threadId: string }> {
+      const connection = getLocalConnection();
+      const params: Record<string, unknown> = {};
+      if (options.cwd) params.cwd = options.cwd;
+      if (options.model) params.model = options.model;
+      const result: any = await connection.sendAppServerRequest("thread/start", params);
+      const threadId =
+        typeof result?.thread?.id === "string"
+          ? result.thread.id
+          : typeof result?.threadId === "string"
+            ? result.threadId
+            : "";
+      if (!threadId) {
+        throw new MobileApiError(502, "thread_start_failed", "thread/start returned no thread id");
+      }
+      return { threadId };
+    },
+
+    async interruptTurn(threadId: string, turnId?: string): Promise<{ ok: boolean }> {
+      const connection = getLocalConnection();
+      let activeTurnId = turnId ?? activeTurns.get(threadId);
+      if (!activeTurnId) {
+        // The turn may have been started before this adapter instance attached
+        // (or the client reconnected and lost the id); look it up once.
+        try {
+          const read: any = await connection.sendAppServerRequest("thread/read", {
+            threadId,
+            includeTurns: true,
+          });
+          const turns = Array.isArray(read?.thread?.turns) ? read.thread.turns : [];
+          const last = turns[turns.length - 1];
+          if (
+            last &&
+            (last.status === "inProgress" || last.status === "active") &&
+            typeof last.id === "string"
+          ) {
+            activeTurnId = last.id;
+          }
+        } catch {
+          // Fall through to the no_active_turn error below.
+        }
+      }
+      if (!activeTurnId) {
+        throw new MobileApiError(409, "no_active_turn", "no active turn for this thread");
+      }
+      const params: Record<string, unknown> = { threadId, turnId: activeTurnId };
+      try {
+        await connection.sendAppServerRequest("turn/interrupt", params);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (/no active turn|no active|not running|not found|missing field.*turnId/i.test(message)) {
+          throw new MobileApiError(409, "no_active_turn", message);
+        }
+        throw error;
+      }
+      if (activeTurns.get(threadId) === activeTurnId) activeTurns.delete(threadId);
+      return { ok: true };
+    },
+
     async respondApproval(
       approvalId: string,
       decision: MobileApprovalDecision,

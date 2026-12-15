@@ -62,9 +62,9 @@ public class MainActivity extends Activity implements ChannelAdapter.Listener {
     private void openChannel(Channel channel) {
         store.setSelectedUrl(channel.url);
         adapter.setSelectedUrl(channel.url);
-        Intent intent = new Intent(this, WebViewActivity.class);
-        intent.putExtra(WebViewActivity.EXTRA_NAME, channel.name);
-        intent.putExtra(WebViewActivity.EXTRA_URL, channel.url);
+        Intent intent = new Intent(this, ThreadListActivity.class);
+        intent.putExtra(ThreadListActivity.EXTRA_NAME, channel.name);
+        intent.putExtra(ThreadListActivity.EXTRA_URL, channel.url);
         startActivity(intent);
     }
 

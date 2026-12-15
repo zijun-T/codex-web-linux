@@ -592,6 +592,65 @@ function createMobileHostAdapter() {
             activeTurns.set(threadId, turnId);
             return { turnId };
         },
+        async startThread(options) {
+            const connection = getLocalConnection();
+            const params = {};
+            if (options.cwd)
+                params.cwd = options.cwd;
+            if (options.model)
+                params.model = options.model;
+            const result = await connection.sendAppServerRequest("thread/start", params);
+            const threadId = typeof result?.thread?.id === "string"
+                ? result.thread.id
+                : typeof result?.threadId === "string"
+                    ? result.threadId
+                    : "";
+            if (!threadId) {
+                throw new mobile_1.MobileApiError(502, "thread_start_failed", "thread/start returned no thread id");
+            }
+            return { threadId };
+        },
+        async interruptTurn(threadId, turnId) {
+            const connection = getLocalConnection();
+            let activeTurnId = turnId ?? activeTurns.get(threadId);
+            if (!activeTurnId) {
+                // The turn may have been started before this adapter instance attached
+                // (or the client reconnected and lost the id); look it up once.
+                try {
+                    const read = await connection.sendAppServerRequest("thread/read", {
+                        threadId,
+                        includeTurns: true,
+                    });
+                    const turns = Array.isArray(read?.thread?.turns) ? read.thread.turns : [];
+                    const last = turns[turns.length - 1];
+                    if (last &&
+                        (last.status === "inProgress" || last.status === "active") &&
+                        typeof last.id === "string") {
+                        activeTurnId = last.id;
+                    }
+                }
+                catch {
+                    // Fall through to the no_active_turn error below.
+                }
+            }
+            if (!activeTurnId) {
+                throw new mobile_1.MobileApiError(409, "no_active_turn", "no active turn for this thread");
+            }
+            const params = { threadId, turnId: activeTurnId };
+            try {
+                await connection.sendAppServerRequest("turn/interrupt", params);
+            }
+            catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                if (/no active turn|no active|not running|not found|missing field.*turnId/i.test(message)) {
+                    throw new mobile_1.MobileApiError(409, "no_active_turn", message);
+                }
+                throw error;
+            }
+            if (activeTurns.get(threadId) === activeTurnId)
+                activeTurns.delete(threadId);
+            return { ok: true };
+        },
         async respondApproval(approvalId, decision, text) {
             const pending = pendingApprovals.get(approvalId);
             if (!pending) {

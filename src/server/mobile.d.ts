@@ -119,6 +119,15 @@ export interface MobileAppHostAdapter {
     }>;
     listModels(): Promise<MobileModelsResponse>;
     updateSettings?(settings: MobileSettingsPatch): Promise<MobileModelsCurrent>;
+    startThread?(options: {
+        cwd?: string;
+        model?: string;
+    }): Promise<{
+        threadId: string;
+    }>;
+    interruptTurn?(threadId: string, turnId?: string): Promise<{
+        ok: boolean;
+    }>;
     subscribe(listener: (event: MobileThreadEvent) => void): () => void;
 }
 export type MobileLogger = {

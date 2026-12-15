@@ -806,7 +806,7 @@ read -rs PW && printf '%s' "$PW" | node scripts/set-password.mjs
 - 登录页是自包含 HTML（内联 CSS/JS，无外部资源），登录后回到 `?next=` 指定的原路径；登出用 `GET /logout` 或 `POST /api/logout`；
 - 冒烟测试需要登录时设置 `SMOKE_PASSWORD`，脚本会自动在登录页填密码。
 
-## §4.17 轻量移动端 `/m` 与通道切换（Android WebView）
+## §4.17 轻量移动端 `/m`、原生 Android 客户端与通道切换
 
 `/m` 是同一个 codex-web 服务进程内新增的轻量移动端页面与 API（不是新的服务、不另起 codex/app-server 进程）：
 
@@ -869,7 +869,9 @@ export CODEX_WEB_CHANNELS='[
 | GET | `/m/api/health` | 服务可用性：`{ok, appHost, adapterAttached}`；`appHost` 在上游 host 尚未启动时最多等待约 5 秒再返回 `false`，不触发 adapter attach |
 | GET | `/m/api/threads?limit=50` | 线程列表 `{threads:[{id,title,updatedAt,...}]}`，`limit` 默认 50、最大 200；`updatedAt` 为 epoch 毫秒；无 `title` 时用 `preview` 截断兜底，再退回 `"未命名会话"`。底层 `thread/list` 必须带 `modelProviders: []` 与完整 `sourceKinds`（否则 app-server 会过滤掉线程） |
 | GET | `/m/api/threads/:id` | 线程详情：`{thread:{...messages,pending,pendingApprovals}, threadId, messages:[{id,role,text,ts?,createdAt?,turnId?}], pending:[...]}`（同时保留嵌套在 `thread` 里的 messages/pending 以兼容不同客户端）；只映射 `userMessage`/`agentMessage` 文本，reasoning/命令/文件变更等 item 不进入消息列表；不存在的有效 UUID 或非法 id 返回 404 JSON |
+| POST | `/m/api/threads` | 新建线程，body `{cwd?, model?}`（`cwd` 必须为绝对路径，省略用服务默认目录）；调用同一 app-host 的 `thread/start`，返回 `{ok:true, threadId}`；adapter 不支持时 501 `start_thread_not_supported` |
 | POST | `/m/api/threads/:id/messages` | 发送消息，body `{text, clientId?}`，返回 `{ok, threadId, turnId}`；`message` 可作 `text` 别名。同一线程已有活动 turn 时返回 409 `{error:"turn_in_progress"}`（adapter 记录 `turn/start` 结果与 `turn/started`/`turn/completed` 事件，不依赖首条 delta 到达）；线程未加载时先 `thread/resume` 重试一次，未知线程返回 404 |
+| POST | `/m/api/threads/:id/interrupt` | 停止当前生成，body `{turnId?}`（省略用 adapter 记录的活动 turn）；调用 `turn/interrupt`，返回 `{ok:true, threadId, turnId?}`；无活动 turn 返回 409 `no_active_turn`；不支持时 501 `interrupt_not_supported` |
 | GET | `/m/api/threads/:id/events` | SSE 事件流：`ready` / `delta` / `done` / `approval` / `error`，支持 `Last-Event-ID` / `?since=` 重连回放 |
 | POST | `/m/api/approvals/:id` | 处理待决审批/提问，body `{decision:"approve"|"reject", text?}`（别名：`approved`/`rejected`/`accept`/`deny`；`text` 也可写作 `answer`）。命令/文件/权限审批映射为 `{decision:"accept"|"decline"}`；`requestUserInput` 映射为 `{answers:{<questionId>:{answers:[text]}}}`（无 `text` 时用空字符串，`reject` 时回答空集合）；id 不存在或已处理返回 404 `{error:"approval_not_found"}` |
 | GET | `/m/api/models` | 模型列表与当前选择 `{models:[{id,label,name,model,efforts,supportedReasoningEfforts,isDefault,...}], current:{model, effort}}`；`id` 统一为传给 `turn/start`/配置的规范模型名（`model.model`），`label`/`name` 取 `displayName`；`efforts` 是从 `supportedReasoningEfforts`（对象数组）抽出的字符串数组；`current` 来自 `config/read` |
@@ -911,7 +913,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "$BASE/m/api/threads"
 
 ### 已知限制
 
-- 只覆盖轻量浏览/对话/审批/模型切换；桌面端的终端、文件树、工作区选择等能力不在 `/m` 中，仍使用桌面端。没有新建线程、中断 turn、steer、归档等入口（只能对已有线程发消息）。
+- 只覆盖轻量浏览/对话/审批/模型切换，以及新建线程（`POST /m/api/threads`）与中断当前 turn（`POST /m/api/threads/:id/interrupt`）；桌面端的终端、文件树、工作区选择等能力不在 `/m` 中，仍使用桌面端。没有 steer、归档等入口。
 - 同一线程同一时间只允许一个活动 turn（客户端需在发送期间禁用输入并等待 `done`）；移动端发出的 turn 结束前，其他客户端对同一线程的发送也会被拒绝。
 - **审批路由取舍**：一旦 `/m` 数据接口/SSE 被访问，adapter 就向当前进程的 app-server 连接注册 `commandExecution`/`fileChange`/`permissions` 审批与 `requestUserInput` 的处理器；这些 server request 会先被移动端接管，桌面浏览器标签页收不到原始审批卡（只能通过 `serverRequest/resolved` 得知已处理）。只使用桌面端、从未访问 `/m` 数据接口的部署不受影响；`mcpServer/elicitation/request` 未注册，仍留给桌面端。adapter 在当前进程生命周期内不会卸载：未决审批只有在 `/m` 处理、收到 `serverRequest/resolved` 或进程退出时才会结清，SSE 断开本身不会自动拒绝。
 - 会话历史只映射 `userMessage`/`agentMessage` 文本，reasoning/command/fileChange 等 item 不展示；`thread/read` 一次取回整个线程，长会话较大。
@@ -922,4 +924,4 @@ curl -s -o /dev/null -w '%{http_code}\n' "$BASE/m/api/threads"
 
 ### Android App
 
-`android/` 是零第三方依赖的 Java WebView 客户端（应用名 `Codex Mobile`，包名 `com.zijun.codexmobile`，minSdk 26 / targetSdk 35）。启动页管理服务器（通道）列表，选中后由 WebView 打开 `<url>/m`；返回键优先 WebView 后退，再回通道列表。构建、安装与真机验证清单见 `android/README.md`；APK 构建产物（`android/app/build/`、`local.properties`）不提交到仓库。
+`android/` 是零第三方依赖的 Java 原生客户端（应用名 `Codex Mobile`，包名 `com.zijun.codexmobile`，minSdk 26 / targetSdk 35）。界面全部由本地 Android 组件渲染：通道列表、密码登录、会话列表、对话页（轻量 Markdown）、审批/提问卡、模型与推理强度切换；**不使用 WebView**，只通过 HTTP/JSON 与 SSE 调用服务器的 `/m/api/*` 数据接口（登录用 `POST /api/login`），因此不会加载 `/m` 网页资源。每个通道的登录 cookie 独立保存在本机。构建、安装与真机验证清单见 `android/README.md`；APK 构建产物（`android/app/build/`、`local.properties`）不提交到仓库。

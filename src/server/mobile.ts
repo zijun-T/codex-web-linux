@@ -143,6 +143,8 @@ export interface MobileAppHostAdapter {
   ): Promise<{ ok: boolean; threadId?: string }>;
   listModels(): Promise<MobileModelsResponse>;
   updateSettings?(settings: MobileSettingsPatch): Promise<MobileModelsCurrent>;
+  startThread?(options: { cwd?: string; model?: string }): Promise<{ threadId: string }>;
+  interruptTurn?(threadId: string, turnId?: string): Promise<{ ok: boolean }>;
   subscribe(listener: (event: MobileThreadEvent) => void): () => void;
 }
 
@@ -906,6 +908,38 @@ export function registerMobileRoutes(
   });
 
   // --- routes: threads -------------------------------------------------------
+  app.post("/m/api/threads", async (request, reply) => {
+    const current = await resolveAdapter();
+    if (!current) return sendJsonError(reply, 503, "app_host_unavailable");
+    if (typeof current.startThread !== "function") {
+      return sendJsonError(
+        reply,
+        501,
+        "start_thread_not_supported",
+        "starting threads is not supported by this app-host adapter",
+      );
+    }
+    const body = isRecord(request.body) ? request.body : {};
+    const cwd = typeof body.cwd === "string" ? body.cwd.trim() : "";
+    if (cwd.length > 0 && (!cwd.startsWith("/") || cwd.length > 4096)) {
+      return sendJsonError(reply, 400, "invalid_cwd", "cwd must be an absolute path");
+    }
+    const model = typeof body.model === "string" ? body.model.trim() : "";
+    try {
+      const result = await current.startThread({
+        ...(cwd.length > 0 ? { cwd } : {}),
+        ...(model.length > 0 ? { model } : {}),
+      });
+      return reply
+        .header("Cache-Control", "no-store")
+        .send({ ok: true, threadId: result.threadId });
+    } catch (error) {
+      const { statusCode, body: errorBody } = errorPayload(error);
+      logger.warn?.(`[mobile] startThread failed: ${String(error)}`);
+      return reply.code(statusCode).header("Cache-Control", "no-store").send(errorBody);
+    }
+  });
+
   app.get("/m/api/threads", async (request, reply) => {
     const current = await resolveAdapter();
     if (!current) return sendJsonError(reply, 503, "app_host_unavailable");
@@ -997,6 +1031,35 @@ export function registerMobileRoutes(
     } catch (error) {
       const { statusCode, body: errorBody } = errorPayload(error);
       logger.warn?.(`[mobile] sendMessage(${threadId}) failed: ${String(error)}`);
+      return reply.code(statusCode).header("Cache-Control", "no-store").send(errorBody);
+    }
+  });
+
+  app.post("/m/api/threads/:id/interrupt", async (request, reply) => {
+    const current = await resolveAdapter();
+    if (!current) return sendJsonError(reply, 503, "app_host_unavailable");
+    if (typeof current.interruptTurn !== "function") {
+      return sendJsonError(
+        reply,
+        501,
+        "interrupt_not_supported",
+        "interrupting turns is not supported by this app-host adapter",
+      );
+    }
+    const threadId = (request.params as { id?: string }).id?.trim() ?? "";
+    if (!threadId) return sendJsonError(reply, 400, "invalid_thread_id");
+    const body = isRecord(request.body) ? request.body : {};
+    const turnId = typeof body.turnId === "string" && body.turnId.trim().length > 0
+      ? body.turnId.trim()
+      : undefined;
+    try {
+      await current.interruptTurn(threadId, turnId);
+      return reply
+        .header("Cache-Control", "no-store")
+        .send({ ok: true, threadId, ...(turnId ? { turnId } : {}) });
+    } catch (error) {
+      const { statusCode, body: errorBody } = errorPayload(error);
+      logger.warn?.(`[mobile] interruptTurn(${threadId}) failed: ${String(error)}`);
       return reply.code(statusCode).header("Cache-Control", "no-store").send(errorBody);
     }
   });
