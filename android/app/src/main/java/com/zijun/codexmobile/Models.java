@@ -17,6 +17,7 @@ final class Models {
         String id = "";
         String title = "未命名会话";
         String preview = "";
+        String cwd = "";
         long updatedAt = 0L;
     }
 
@@ -48,6 +49,7 @@ final class Models {
     static final class ThreadDetail {
         String id = "";
         String title = "";
+        String cwd = "";
         List<Message> messages = new ArrayList<>();
         List<Approval> pending = new ArrayList<>();
     }
@@ -96,8 +98,12 @@ final class Models {
             thread.updatedAt = millis(item,
                     item.optLong("updatedAt", 0L), item.optLong("recencyAt", 0L),
                     item.optLong("createdAt", 0L));
+            thread.cwd = item.optString("cwd", "").trim();
             out.add(thread);
         }
+        // /m/api/threads is sorted by the server too; keep the client resilient
+        // and show the most recently active conversations first.
+        out.sort((a, b) -> Long.compare(b.updatedAt, a.updatedAt));
         return out;
     }
 
@@ -116,6 +122,11 @@ final class Models {
             title = thread.optString("name", "").trim();
         }
         detail.title = title;
+        String cwd = thread.optString("cwd", "").trim();
+        if (cwd.isEmpty()) {
+            cwd = json.optString("cwd", "").trim();
+        }
+        detail.cwd = cwd;
 
         JSONArray messages = json.optJSONArray("messages");
         if (messages == null) {

@@ -115,7 +115,7 @@ public class ThreadListActivity extends Activity {
         listView.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < threads.size()) {
                 Models.ThreadSummary thread = threads.get(position);
-                openChat(thread.id, thread.title);
+                openChat(thread.id, thread.title, thread.cwd);
             }
         });
 
@@ -315,12 +315,13 @@ public class ThreadListActivity extends Activity {
         startActivityForResult(intent, REQUEST_LOGIN);
     }
 
-    private void openChat(String threadId, String threadTitle) {
+    private void openChat(String threadId, String threadTitle, String threadCwd) {
         Intent intent = new Intent(this, ChatActivity.class);
         intent.putExtra(ChatActivity.EXTRA_NAME, channelName);
         intent.putExtra(ChatActivity.EXTRA_URL, channelUrl);
         intent.putExtra(ChatActivity.EXTRA_THREAD_ID, threadId);
         intent.putExtra(ChatActivity.EXTRA_THREAD_TITLE, threadTitle == null ? "" : threadTitle);
+        intent.putExtra(ChatActivity.EXTRA_THREAD_CWD, threadCwd == null ? "" : threadCwd);
         startActivity(intent);
     }
 
@@ -550,7 +551,7 @@ public class ThreadListActivity extends Activity {
                                 return;
                             }
                             dialog.dismiss();
-                            openChat(threadId, getString(R.string.new_thread_dialog_title));
+                            openChat(threadId, getString(R.string.new_thread_dialog_title), cwd);
                         }
                     });
                 } catch (final ApiClient.ApiException e) {
@@ -614,6 +615,7 @@ public class ThreadListActivity extends Activity {
     private static final class ThreadHolder {
         TextView title;
         TextView preview;
+        TextView cwd;
         TextView meta;
     }
 
@@ -642,6 +644,7 @@ public class ThreadListActivity extends Activity {
                 holder = new ThreadHolder();
                 holder.title = convertView.findViewById(R.id.thread_title);
                 holder.preview = convertView.findViewById(R.id.thread_preview);
+                holder.cwd = convertView.findViewById(R.id.thread_cwd);
                 holder.meta = convertView.findViewById(R.id.thread_meta);
                 convertView.setTag(holder);
             } else {
@@ -654,6 +657,12 @@ public class ThreadListActivity extends Activity {
             } else {
                 holder.preview.setVisibility(View.VISIBLE);
                 holder.preview.setText(thread.preview);
+            }
+            if (thread.cwd == null || thread.cwd.isEmpty()) {
+                holder.cwd.setVisibility(View.GONE);
+            } else {
+                holder.cwd.setVisibility(View.VISIBLE);
+                holder.cwd.setText(getString(R.string.thread_cwd_format, thread.cwd));
             }
             if (thread.updatedAt > 0L) {
                 holder.meta.setVisibility(View.VISIBLE);

@@ -199,6 +199,14 @@ async function checkThreadsList() {
     const ms = list.every((t) => t.updatedAt === 0 || t.updatedAt >= 1e11);
     record("threads: updatedAt is epoch milliseconds", ms,
       `sample id=${sample?.id} updatedAt=${sample?.updatedAt} title=${JSON.stringify(sample?.title)}`);
+    const sorted = list.every((t, i) => i === 0 || (list[i - 1].updatedAt || 0) >= (t.updatedAt || 0));
+    record("threads: sorted by updatedAt desc", sorted,
+      `updatedAt=[${list.slice(0, 5).map((t) => t.updatedAt).join(", ")}]`);
+    const limited = list.length <= 5;
+    record("threads: limit=5 is honored", limited, `count=${list.length}`);
+    const cwdSample = list.find((t) => typeof t.cwd === "string" && t.cwd.length > 0);
+    record("threads: includes cwd (working directory)", Boolean(cwdSample),
+      `cwd=${JSON.stringify(cwdSample?.cwd ?? null)}`);
   }
 }
 

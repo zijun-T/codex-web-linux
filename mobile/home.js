@@ -90,12 +90,14 @@ export function renderHome(state) {
       .map((key) => {
         const rows = groups.get(key).map((thread) => {
           const preview = thread.preview && thread.preview !== thread.title ? thread.preview : "";
+          const cwd = typeof thread.cwd === "string" ? thread.cwd.trim() : "";
           return `
             <li>
               <button type="button" class="thread-row" data-action="open-thread" data-thread-id="${escapeHtml(thread.id)}" data-testid="thread-item">
                 <span class="thread-row__main">
                   <span class="thread-row__title">${escapeHtml(thread.title)}</span>
                   ${preview ? `<span class="thread-row__preview">${escapeHtml(preview)}</span>` : ""}
+                  ${cwd ? `<span class="thread-row__cwd">目录：${escapeHtml(cwd)}</span>` : ""}
                 </span>
                 <span class="thread-row__side">
                   <span class="thread-row__time">${escapeHtml(relativeTime(thread.updatedAt))}</span>

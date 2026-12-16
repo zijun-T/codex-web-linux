@@ -421,7 +421,7 @@ function createMobileHostAdapter() {
         });
     }
     return {
-        async listThreads() {
+        async listThreads(options) {
             const connection = getLocalConnection();
             // `modelProviders: []` + `sourceKinds` listing every thread source are
             // required: without them the app-server filters out most threads (the
@@ -449,9 +449,17 @@ function createMobileHostAdapter() {
                 console.error("[mobile-adapter] thread/list raw result:", JSON.stringify(result).slice(0, 2000));
             }
             const data = Array.isArray(result?.data) ? result.data : [];
-            return data
+            const threads = data
                 .map(normalizeThreadSummary)
-                .filter((thread) => typeof thread.id === "string" && thread.id.length > 0);
+                .filter((thread) => typeof thread.id === "string" && thread.id.length > 0)
+                // The app-server's thread/list order is not strictly by last activity.
+                // The mobile and web lists (and the `limit` query) expect the most
+                // recently active conversations first.
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            if (options?.limit != null && Number.isFinite(options.limit)) {
+                return threads.slice(0, Math.max(0, Math.floor(options.limit)));
+            }
+            return threads;
         },
         async getThread(threadId) {
             const connection = getLocalConnection();

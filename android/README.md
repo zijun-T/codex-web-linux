@@ -7,7 +7,7 @@ codex-web 的 Android 原生客户端：界面全部由本地 Android 组件绘�
 
 - 应用名：**Codex Mobile**
 - 包名 / applicationId：`com.zijun.codexmobile`
-- 版本：`1.2.1`（versionCode 3；修复打开会话列表时 Retry 按钮缺 `layout_height` 导致的闪退）
+- 版本：`1.2.2`（versionCode 4；会话按最近活动倒序并显示工作目录；含 1.2.1 的布局闪退修复）
 - minSdk 26（Android 8.0+），targetSdk / compileSdk 35
 - 纯 Java + 平台框架 API，**无第三方依赖**（没有 AndroidX / Material / Kotlin）
 - 仅申请 `INTERNET` 权限；`allowBackup="false"`
@@ -48,7 +48,9 @@ codex-web 的 Android 原生客户端：界面全部由本地 Android 组件绘�
      `⋮` 菜单（模型与推理强度 / 切换通道 / 退出登录）。
    - 每次回到本页（`onResume`）都会刷新：后台 `GET /m/api/threads?limit=50`，用
      `Models.parseThreads` 解析，`BaseAdapter` 渲染 `item_thread.xml`：标题、预览（为空
-     时隐藏）、`DateUtils.getRelativeTimeSpanString` 相对时间。
+     时隐藏）、`工作目录：<cwd>`（为空时隐藏）、`DateUtils.getRelativeTimeSpanString`
+     相对时间。列表按 `updatedAt` **倒序**显示，最近的会话排在最前（服务端同样按
+     `updatedAt` 倒序返回）。
    - 顶部 3dp 进度条表示加载中；空列表显示「还没有会话」与引导文案；加载失败在列表区域
      显示「加载会话失败」+ 错误信息 +「重试」：503 显示「服务器仍在启动，请稍后再试」，
      网络错误/超时显示「无法连接到服务器，请检查网络后重试」，其他显示服务端返回信息。
@@ -67,7 +69,8 @@ codex-web 的 Android 原生客户端：界面全部由本地 Android 组件绘�
 
 4. **聊天页（`ChatActivity`）**
    - 标题栏：返回、会话标题（优先取详情返回的 `thread.title`，否则用列表传入的标题或
-     「会话」）、刷新、`⋮`（模型与推理强度 / 刷新）。
+     「会话」）、标题下方的当前会话工作目录（`work dir` 来自详情 `thread.cwd`，为空时
+     隐藏）、刷新、`⋮`（模型与推理强度 / 刷新）。
    - 历史消息：`GET /m/api/threads/{id}` → `Models.parseThreadDetail`；用户消息右对齐
      气泡（`bg_bubble_user`），助手消息左对齐（`bg_bubble_assistant`）并用
      `Markdown.render` 在本地渲染为 `Spanned` 后交给 `TextView`（支持链接），系统消息
@@ -126,7 +129,7 @@ android/
 ├── local.properties             # 本机 SDK 路径（.gitignore，不入库）
 ├── .gitignore                   # 忽略 build/、.gradle/、APK、签名文件等
 └── app/
-    ├── build.gradle             # compileSdk 35 / minSdk 26 / targetSdk 35 / 1.2.1 (3)
+    ├── build.gradle             # compileSdk 35 / minSdk 26 / targetSdk 35 / 1.2.2 (4)
     └── src/main/
         ├── AndroidManifest.xml  # 4 个 Activity，无 WebView
         ├── java/com/zijun/codexmobile/
@@ -240,9 +243,9 @@ adb shell am start -n com.zijun.codexmobile/.MainActivity
 ## 验证记录（本机）
 
 - 当前 debug APK（`android/app/build/outputs/apk/debug/app-debug.apk`，不入库）已按
-  `1.2.1`（versionCode 3）构建：`145,908 bytes`，SHA256
-  `f21c15d9d6db470eab820d827b54bfbd1a38ff7e0452b40f17d83352d6cc1e60`。`aapt2 dump badging` 实测：package
-  `com.zijun.codexmobile`、versionCode 3、versionName 1.2.1、minSdk 26、targetSdk 35、
+  `1.2.2`（versionCode 4）构建：`146,972 bytes`，SHA256
+  `bfd4f2dd1f39251b8e8af8d81a5584d3be738f718f7177824b6480798cdc605a`。`aapt2 dump badging` 实测：package
+  `com.zijun.codexmobile`、versionCode 4、versionName 1.2.2、minSdk 26、targetSdk 35、
   compileSdk 35，仅 `android.permission.INTERNET`，应用名 `Codex Mobile`，启动 Activity
   为 `MainActivity`；`aapt2 dump xmltree` 的 `AndroidManifest.xml` 中有 4 个 Activity
   （`MainActivity` / `ThreadListActivity` / `ChatActivity` / `LoginActivity`），
@@ -252,6 +255,12 @@ adb shell am start -n com.zijun.codexmobile/.MainActivity
   （Robolectric 复现）。已补 `46dp`；`scripts/check-android-layouts.py` 检查 7 个 layout 通过；临时
   Robolectric（不入仓库依赖）对 MainActivity / ThreadListActivity / LoginActivity / ChatActivity
   的启动与全部 layout inflate 测试在 SDK 26 / 35 均通过。
+- **2026-12-16 会话排序/工作目录（1.2.2）**：`GET /m/api/threads` 在 adapter 中按
+  `updatedAt` 倒序排序后再应用 `limit`（原先 app-server 的 `thread/list` 顺序不是严格的最近
+  活动顺序）；Android `Models.parseThreads` 同样做倒序兜底。`Models` 解析 `cwd`，会话列表每行
+  与聊天页标题下显示「工作目录：…」；`/m` 网页会话列表也显示 `目录：…`。临时 Robolectric 的
+  `ModelsParseTest`（排序 + cwd）与全部 Activity/layout 在 SDK 26/35 通过；本地协议检查
+  50 passed / 0 failed / 2 skipped，`/m` 冒烟 8 passed / 0 failed / 4 skipped。
 - `./gradlew lintDebug`：0 errors，19 warnings（`InsecureBaseConfiguration`（有意允许
   内网明文）、`DataExtractionRules`（`allowBackup=false` 的弃用提示）、`Overdraw` ×5、
   `UnusedResources` ×5、`RtlHardcoded` ×4、`HardcodedText` ×2、`UselessParent` ×1）。

@@ -94,6 +94,7 @@ function normalizeThread(detail) {
   return {
     id: String(thread.id ?? root.threadId ?? root.id ?? ""),
     title: typeof thread.title === "string" && thread.title.trim() ? thread.title : "未命名会话",
+    cwd: typeof thread.cwd === "string" ? thread.cwd.trim() : typeof root.cwd === "string" ? root.cwd.trim() : "",
     activeTurnId: thread.activeTurnId ?? root.activeTurnId ?? null,
     messages: rawMessages
       .filter((m) => m && typeof m === "object")
@@ -133,6 +134,7 @@ export function createHttpApi() {
           id: t.id,
           title: typeof t.title === "string" && t.title.trim() ? t.title : "未命名会话",
           preview: typeof t.preview === "string" ? t.preview : "",
+          cwd: typeof t.cwd === "string" ? t.cwd.trim() : "",
           updatedAt: Number(t.updatedAt ?? t.createdAt ?? 0) || 0,
           status: typeof t.status === "string" ? t.status : "",
         }));

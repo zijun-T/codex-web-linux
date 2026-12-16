@@ -38,6 +38,7 @@ public class ChatActivity extends Activity implements ChatViews.ApprovalListener
     public static final String EXTRA_URL = "url";
     public static final String EXTRA_THREAD_ID = "thread_id";
     public static final String EXTRA_THREAD_TITLE = "thread_title";
+    public static final String EXTRA_THREAD_CWD = "thread_cwd";
 
     private static final int REQUEST_LOGIN = 2001;
 
@@ -45,6 +46,7 @@ public class ChatActivity extends Activity implements ChatViews.ApprovalListener
     private String channelUrl = "";
     private String threadId = "";
     private String threadTitle = "";
+    private String threadCwd = "";
 
     private ApiClient api;
     private ExecutorService exec;
@@ -57,6 +59,7 @@ public class ChatActivity extends Activity implements ChatViews.ApprovalListener
     private Button stopButton;
     private TextView statusView;
     private TextView titleView;
+    private TextView threadCwdView;
     private ProgressBar progressBar;
 
     private final List<Models.Message> messages = new ArrayList<>();
@@ -93,6 +96,7 @@ public class ChatActivity extends Activity implements ChatViews.ApprovalListener
         channelUrl = safe(getIntent().getStringExtra(EXTRA_URL), "");
         threadId = safe(getIntent().getStringExtra(EXTRA_THREAD_ID), "");
         threadTitle = safe(getIntent().getStringExtra(EXTRA_THREAD_TITLE), "");
+        threadCwd = safe(getIntent().getStringExtra(EXTRA_THREAD_CWD), "");
         if (channelUrl.isEmpty() || threadId.isEmpty()) {
             finish();
             return;
@@ -108,10 +112,12 @@ public class ChatActivity extends Activity implements ChatViews.ApprovalListener
         stopButton = findViewById(R.id.stop_button);
         statusView = findViewById(R.id.status);
         titleView = findViewById(R.id.title);
+        threadCwdView = findViewById(R.id.thread_cwd);
         progressBar = findViewById(R.id.progress);
 
         SystemBars.apply(this, findViewById(R.id.header), findViewById(R.id.root));
         titleView.setText(threadTitle.isEmpty() ? getString(R.string.chat_title) : threadTitle);
+        updateThreadCwd();
 
         findViewById(R.id.back_button).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -304,7 +310,24 @@ public class ChatActivity extends Activity implements ChatViews.ApprovalListener
             threadTitle = detail.title;
             titleView.setText(threadTitle);
         }
+        if (detail.cwd != null && !detail.cwd.isEmpty()) {
+            threadCwd = detail.cwd;
+            updateThreadCwd();
+        }
         renderAll(initial);
+    }
+
+    private void updateThreadCwd() {
+        if (threadCwdView == null) {
+            return;
+        }
+        String cwd = threadCwd == null ? "" : threadCwd.trim();
+        if (cwd.isEmpty()) {
+            threadCwdView.setVisibility(View.GONE);
+        } else {
+            threadCwdView.setText(getString(R.string.thread_cwd_format, cwd));
+            threadCwdView.setVisibility(View.VISIBLE);
+        }
     }
 
     private void showLoadingState() {

@@ -868,7 +868,7 @@ export CODEX_WEB_CHANNELS='[
 | --- | --- | --- |
 | GET | `/m/api/channels` | 通道列表与当前通道（不依赖 app-host） |
 | GET | `/m/api/health` | 服务可用性：`{ok, appHost, adapterAttached}`；`appHost` 在上游 host 尚未启动时最多等待约 5 秒再返回 `false`，不触发 adapter attach |
-| GET | `/m/api/threads?limit=50` | 线程列表 `{threads:[{id,title,updatedAt,...}]}`，`limit` 默认 50、最大 200；`updatedAt` 为 epoch 毫秒；无 `title` 时用 `preview` 截断兜底，再退回 `"未命名会话"`。底层 `thread/list` 必须带 `modelProviders: []` 与完整 `sourceKinds`（否则 app-server 会过滤掉线程） |
+| GET | `/m/api/threads?limit=50` | 线程列表 `{threads:[{id,title,updatedAt,cwd,...}]}`，按 `updatedAt` 倒序（最近活动在前），排序后应用 `limit`（可选，上限 200）；`updatedAt` 为 epoch 毫秒；保留 app-server 原始字段，包含工作目录 `cwd`；无 `title` 时用 `preview` 截断兜底，再退回 `"未命名会话"`。底层 `thread/list` 必须带 `modelProviders: []` 与完整 `sourceKinds`（否则 app-server 会过滤掉线程） |
 | GET | `/m/api/threads/:id` | 线程详情：`{thread:{...messages,pending,pendingApprovals}, threadId, messages:[{id,role,text,ts?,createdAt?,turnId?}], pending:[...]}`（同时保留嵌套在 `thread` 里的 messages/pending 以兼容不同客户端）；只映射 `userMessage`/`agentMessage` 文本，reasoning/命令/文件变更等 item 不进入消息列表；不存在的有效 UUID 或非法 id 返回 404 JSON |
 | POST | `/m/api/threads` | 新建线程，body `{cwd?, model?}`（`cwd` 必须为绝对路径，省略用服务默认目录）；调用同一 app-host 的 `thread/start`，返回 `{ok:true, threadId}`；adapter 不支持时 501 `start_thread_not_supported` |
 | POST | `/m/api/threads/:id/messages` | 发送消息，body `{text, clientId?}`，返回 `{ok, threadId, turnId}`；`message` 可作 `text` 别名。同一线程已有活动 turn 时返回 409 `{error:"turn_in_progress"}`（adapter 记录 `turn/start` 结果与 `turn/started`/`turn/completed` 事件，不依赖首条 delta 到达）；线程未加载时先 `thread/resume` 重试一次，未知线程返回 404 |
@@ -925,4 +925,4 @@ curl -s -o /dev/null -w '%{http_code}\n' "$BASE/m/api/threads"
 
 ### Android App
 
-`android/` 是零第三方依赖的 Java 原生客户端（应用名 `Codex Mobile`，包名 `com.zijun.codexmobile`，minSdk 26 / targetSdk 35）。界面全部由本地 Android 组件渲染：通道列表、密码登录、会话列表、对话页（轻量 Markdown）、审批/提问卡、模型与推理强度切换；**不使用 WebView**，只通过 HTTP/JSON 与 SSE 调用服务器的 `/m/api/*` 数据接口（登录用 `POST /api/login`），因此不会加载 `/m` 网页资源。每个通道的登录 cookie 独立保存在本机。构建、安装与真机验证清单见 `android/README.md`；APK 构建产物（`android/app/build/`、`local.properties`）不提交到仓库。
+`android/` 是零第三方依赖的 Java 原生客户端（应用名 `Codex Mobile`，包名 `com.zijun.codexmobile`，minSdk 26 / targetSdk 35）。界面全部由本地 Android 组件渲染：通道列表、密码登录、会话列表（按最近活动倒序并显示工作目录）、对话页（轻量 Markdown，标题下显示工作目录）、审批/提问卡、模型与推理强度切换；**不使用 WebView**，只通过 HTTP/JSON 与 SSE 调用服务器的 `/m/api/*` 数据接口（登录用 `POST /api/login`），因此不会加载 `/m` 网页资源。每个通道的登录 cookie 独立保存在本机。构建、安装与真机验证清单见 `android/README.md`；APK 构建产物（`android/app/build/`、`local.properties`）不提交到仓库。

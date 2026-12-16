@@ -6,12 +6,15 @@
 - 结论：**通过**。原生 Java 客户端已完全替代 WebView，`assembleDebug` 与 `lintDebug` 成功，APK 结构/清单/签名符合预期，`/m/api` 协议级检查 47 项通过、0 失败、2 项因本机环境跳过；**未做真机/模拟器运行**（本机无 KVM，SDK 无 emulator 与 system-images）。
 - 本文件不含密钥与个人路径；生产/内网地址统一写作 `192.0.2.10`，本机隔离实例写作 `127.0.0.1:18215`。
 
-> 2026-12-16 更新（v1.2.1）：真机点击“打开”进入会话列表时闪退，Robolectric 复现为
-> `activity_threads.xml` 中 `retry_button` 缺少 `android:layout_height`，布局加载抛
-> `InflateException`。已补 `46dp`，并新增 `scripts/check-android-layouts.py`（7 个 layout 全过）；
-> 临时 Robolectric 验证 4 个 Activity 启动与全部 layout inflate 在 SDK 26 / 35 均通过（测试依赖未加入仓库）。
-> 重建 APK 为 **1.2.1（versionCode 3）**，`145,908 bytes`，SHA256
-> `f21c15d9d6db470eab820d827b54bfbd1a38ff7e0452b40f17d83352d6cc1e60`。
+> 2026-12-16 更新（v1.2.2）：1.2.1 修复真机点击“打开”进入会话列表时闪退——
+> `activity_threads.xml` 中 `retry_button` 缺少 `android:layout_height`，Robolectric 复现为布局
+> 加载抛 `InflateException`；已补 `46dp`，并新增 `scripts/check-android-layouts.py`（7 个 layout 全过）。
+> 1.2.2 进一步将会话列表按 `updatedAt` 倒序（服务端 + Android 双重保证），解析并显示 `cwd`
+> 工作目录（Android 列表/聊天页标题下、`/m` 网页列表），并修复 `limit` 未按排序结果截断的问题。
+> 临时 Robolectric 验证 4 个 Activity 启动、全部 layout inflate 在 SDK 26 / 35 均通过，且
+> `ModelsParseTest` 验证排序与 `cwd`（测试依赖未加入仓库）。本地协议检查 50 passed / 0 failed /
+> 2 skipped；`/m` 冒烟 8 passed / 0 failed / 4 skipped。重建 APK 为 **1.2.2（versionCode 4）**，
+> `146,972 bytes`，SHA256 `bfd4f2dd1f39251b8e8af8d81a5584d3be738f718f7177824b6480798cdc605a`。
 
 ## 1. 静态检查（无 WebView）
 
@@ -68,8 +71,8 @@ cd android
 | 项 | 实测值 |
 | --- | --- |
 | APK 路径 | `android/app/build/outputs/apk/debug/app-debug.apk` |
-| 大小 | **145,908 bytes**（v1.2.1） |
-| SHA256 | `f21c15d9d6db470eab820d827b54bfbd1a38ff7e0452b40f17d83352d6cc1e60` |
+| 大小 | **146,972 bytes**（v1.2.2） |
+| SHA256 | `bfd4f2dd1f39251b8e8af8d81a5584d3be738f718f7177824b6480798cdc605a` |
 | 类型 | debug（`application-debuggable`；未构建 release，仓库无 release 签名配置） |
 | 归档条目 | 36 个，含 `classes.dex`、`classes2.dex`、`res/*`、`META-INF/*`；无 `assets/` |
 | 签名（`apksigner verify --verbose --print-certs`） | `Verifies`；v2=true，v1/v3/v3.1/v4=false；1 个签名者 `C=US, O=Android, CN=Android Debug`（RSA 2048，debug 证书）；证书 SHA-256 `a9edac8b…e27d55` |
@@ -78,7 +81,7 @@ cd android
 
 | Manifest 项 | 实测值 |
 | --- | --- |
-| package / version | `com.zijun.codexmobile`，versionCode `3`，versionName `1.2.1` |
+| package / version | `com.zijun.codexmobile`，versionCode `4`，versionName `1.2.2` |
 | compileSdk / targetSdk / minSdk | 35 / 35 / 26 |
 | 权限 | 仅 `android.permission.INTERNET`（`aapt dump badging` 只有这一项） |
 | 应用名 | `Codex Mobile` |
@@ -112,7 +115,7 @@ node scripts/native-api-check.mjs --base http://127.0.0.1:18215 --timeout 150000
 # 启用密码登录的实例另设环境变量 CODEX_WEB_PASSWORD（不写进命令行/仓库）
 ```
 
-脚本行为：检查 health/channels/models/settings/threads/thread detail/409/SSE/interrupt/approvals，并断言 `Models.java` 的字段假设；会新建 1 个线程并发送 1 个短 turn（等完成）与 1 个长 turn（收到首个 delta 后测并发 409 并中断）。**最终运行：47 passed，0 failed，2 skipped**（实测线程 `01a27a38-c243-7f22-953d-88b1e13b640e`）。
+脚本行为：检查 health/channels/models/settings/threads/thread detail/409/SSE/interrupt/approvals，并断言 `Models.java` 的字段假设；会新建 1 个线程并发送 1 个短 turn（等完成）与 1 个长 turn（收到首个 delta 后测并发 409 并中断）。**最终运行：50 passed，0 failed，2 skipped**（2026-12-16 加入排序/cwd/limit 三项断言后的运行；实测线程 `01a27d44-ebb3-7ec2-8f7d-1bab1320038a`）。
 
 | 覆盖项 | 结果 | 实测证据 |
 | --- | --- | --- |

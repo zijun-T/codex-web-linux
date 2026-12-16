@@ -268,7 +268,9 @@ export function attachMobileHostAdapter(
   `updatedAt`、`recencyAt`、`cwd`、`status`、`forkedFromId`、`hostId`、
   `preview`（可能没有）、`hasUnreadTurn`、`gitInfo` 等；映射到
   `MobileThreadSummary`：`id`、`title`（空则 `"未命名会话"`）、
-  `updatedAt`（ms 数）、`status`、`preview`。
+  `updatedAt`（ms 数）、`status`、`preview`、`cwd`（工作目录，原样透传）。
+  实现上 `listThreads()` 在归一化后按 `updatedAt` 倒序排序，再应用查询的
+  `limit`；Android 客户端解析时也做一次倒序兜底。
 - **getThread(id)** → `conn.sendAppServerRequest("thread/read", { threadId: id, includeTurns: true })`
   → `{ thread: { id, title, cwd, turns: [...], status, ... } }`。
   turn 结构：`{ id, status, items: [...] }`；item 里有

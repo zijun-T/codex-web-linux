@@ -75,6 +75,8 @@
     <string name="chat_generating">生成中…</string>
     <string name="chat_reconnecting">连接已断开，正在重连…</string>
     <string name="chat_loading">正在打开会话…</string>
+    <string name="thread_cwd_format">工作目录：%1$s</string>
+
     <string name="chat_empty">还没有消息，在下方输入指令开始对话。</string>
     <string name="chat_error">打不开这个会话</string>
     <string name="chat_error_not_found">它可能已被删除，或属于另一个服务器通道。</string>

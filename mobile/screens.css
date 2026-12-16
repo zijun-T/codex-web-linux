@@ -119,6 +119,18 @@
   line-height: 1.45;
 }
 
+.thread-row__cwd {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .thread-row__side {
   display: flex;
   flex: none;
