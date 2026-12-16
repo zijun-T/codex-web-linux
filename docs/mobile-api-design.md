@@ -155,7 +155,7 @@ chunk 中的 RPC 库抽出来，也要补齐 schema、pipeline、notification �
 
 - `patches/app-host-mobile-bridge.patch` 已加入 `scripts/prepare_asar`
   （在 `app-host-browser-windows.patch` 之后应用）。
-- `scripts/verify_patches` 新增 `app-host-mobile-bridge` 断言（23 项全过）。
+- `scripts/verify_patches` 新增 `app-host-mobile-bridge` 断言；加入双端审批补丁后共 24 项全过。
 - 本地重跑 `./scripts/prepare`：EXIT=0，全部 patch rc=0，无 fuzz；新 patch 命中
   原文件 195338 行。
 
@@ -494,16 +494,25 @@ app-server → client 的 JSON-RPC request，形如
 `webview/assets/async/962706.9224023523.js` 的
 `replyWithUserInputResponse(..., {answers:{[questionId]:{answers:[label]}}})`。
 
-**路由冲突提示**：main 对 server request 的处理是「注册表里第一个
+**双端派发（已实现）**：main 对 server request 的处理是「注册表里第一个
 `methods` 命中且返回非 null 的处理器胜出」；host 先问 main 的
 `handleDesktopServerRequest`，main 返回未处理（`handled: false`）时才
-`dispatchServerRequest` 给 renderer。现在 Linux 上 main 没有为
-`item/commandExecution/requestApproval` / `item/fileChange/requestApproval`
-注册处理器（只有 win32 的 reveal 与 attestation 等）。移动端 adapter 注册后，
-这些审批会先到移动端；**桌面浏览器 tab 将收不到该请求本身**（只会通过
-`serverRequest/resolved` 得知已处理）。MVP 可接受；后续可做成「移动端与桌面
-任一端先应答即 resolve，另一端收到 `serverRequest/resolved` 后关闭」。
-未决审批在 adapter 销毁时 `decline`，避免 app-server 挂起。
+`dispatchServerRequest` 给 renderer。为了让移动端和桌面端都能看到审批，
+`patches/app-host-mobile-dual-dispatch.patch` 修改了 `app-server-host`：
+
+- 对移动端注册的四类 server request（`item/commandExecution/requestApproval`、
+  `item/fileChange/requestApproval`、`item/permissions/requestApproval`、
+  `item/tool/requestUserInput`），host 在调用 main 的
+  `handleDesktopServerRequest` 的同时立即 `dispatchServerRequest` 给桌面渲染端；
+- host 在 `handleClientResponse` 中用 `__cwDualServerRequestState` 记录请求状态：
+  同一请求只接受**第一个**应答（桌面渲染端或 main 侧移动端 handler），第二个应答
+  被丢弃（2 分钟后清理状态）；`handled: false` 时撤销移动端候选，只保留桌面端。
+- app-server 在客户端应答后会发送 `serverRequest/resolved`，adapter 收到后结清
+  等待中的 Promise 并发出 `resolved` SSE 事件，桌面端也会关闭对应审批卡；
+  因此无论哪一端先回答，另一端都会自动关闭卡片。
+
+未决审批在 adapter 销毁时 `decline`，避免 app-server 挂起。实测（本地隔离环境，
+真实命令审批，桌面先答与移动端先答两种顺序）见 `verification-dual-approval.md`。
 
 ## 6. 事件到 HTTP SSE 的链路
 
@@ -536,8 +545,8 @@ HTTP 开销，可在同一进程内加 WS 端点复用同一 adapter，不是 MV
   `mobile.ts` 已明确不把 `/m` 放进公开路径。
 - adapter 只暴露会话列表/内容、发送、审批、模型/配置；**不**暴露任意
   `sendAppServerRequest` 的 HTTP 透传（避免 /m 成为 app-server 任意方法代理）。
-- 审批请求在 main 注册后，桌面端收不到原始请求（见 §5.2）；文档与 UI 需
-  提示「当前由移动端应答」的会话状态，或后续实现双端竞速。
+- 审批请求采用双端派发、先答先赢（见 §5.2 与 `patches/app-host-mobile-dual-dispatch.patch`）；
+  桌面端与移动端同时看到同一请求，`mcpServer/elicitation/request` 仍只交给桌面端。
 
 ## 8. 实现落点与调用顺序
 
@@ -550,7 +559,7 @@ HTTP 开销，可在同一进程内加 WS 端点复用同一 adapter，不是 MV
   createMobileHostAdapter() : null })`；`mobile.ts` 的 `getAdapter()` 在请求/
   订阅时求值并缓存（惰性），所以放在 `require(scratch/asar main)` 之前也安全。
 - `patches/app-host-mobile-bridge.patch` + `scripts/prepare_asar`：
-  §2.2 的 1 行（已加入应用顺序，23 项 verify 通过）。
+  §2.2 的 1 行（已加入应用顺序；加入双端审批补丁后 24 项 verify 通过）。
 - `scripts/mobile-probe.mjs`：见 §9。
 
 ## 9. 原型与验证状态
@@ -580,7 +589,7 @@ app-host / app-server）验证：
 验证记录（2026-12-15 17:2x CST，本机 18215 隔离实例，
 `scripts/start-local-dev.sh restart` 重启加载新 asar + build）：
 
-- [x] `./scripts/prepare` EXIT=0，全部 patch rc=0；`verify_patches` 23/23 PASS；
+- [x] `./scripts/prepare` EXIT=0，全部 patch rc=0；`verify_patches` 24/24 PASS（加入 app-host-mobile-dual-dispatch 后）；
   `early-bootstrap-916` 在 195341 行含 `__codexMobileHost`。
 - [x] `GET /m/api/health` → `{"ok":true,"appHost":true,"adapterAttached":true}`。
 - [x] `GET /m/api/threads` → 1 条真实会话（id
@@ -598,9 +607,11 @@ app-host / app-server）验证：
   `utility-process-child ... app-server-host.js`（pid 2438546）和 1 个
   `codex ... app-server`（pid 2438567）；probe 运行前后没有新增 codex /
   app-server 进程。8215 / 3080 的原有进程未被触碰。
-- [ ] 审批 server request 端到端（本地 `approval_policy=never`，未触发真实
-  审批；handler 已按 §5.2 注册并可按 `/m/api/approvals/:id` 应答，形状来自
-  webview 代码，尚待真实环境验证）。
+- [x] 审批 server request 端到端：本地隔离环境（`approval_policy=on-request`、
+  `sandbox_mode=workspace-write`、关闭 `multi_agent` 功能）用真实模型触发
+  `item/commandExecution/requestApproval`；验证了桌面端先答（移动端自动消卡、命令执行、
+  turn 完成）与移动端先答（桌面端审批卡自动消失、命令执行、turn 完成）两种顺序，
+  见 `verification-dual-approval.md`。
 - [x] 新建线程：`POST /m/api/threads`（body `{cwd?, model?}`）→ adapter `startThread` →
   `thread/start`，返回 `{ok, threadId}`；本机实测 `{}` 创建成功并可继续发消息。
 - [x] 中断生成：`POST /m/api/threads/:id/interrupt`（`{turnId?}`）→ `turn/interrupt`，
@@ -634,7 +645,8 @@ node scripts/mobile-probe.mjs --send "Reply with exactly: mobile-probe-ok" --sse
   需以原型回包验证；不可用则用 `config/batchWrite`。
 - patch 锚点是 `early-bootstrap-916-*.js` 的 prettier 后行号；上游升级后需按
   `scripts/verify_patches` 更新。
-- main 注册审批处理器会改变桌面端的审批路由（§5.2）；需要产品确认 MVP 是否
-  接受「移动端接管审批，桌面端只读状态」。
+- 双端审批已实现（§5.2）：桌面与移动端同时收到请求，第一个应答生效；状态表
+  以请求 id 为键，保留到应答后 2 分钟，跨 app-server 重启若出现极小概率的 id
+  复用可能丢弃一次非竞速响应（已在补丁注释中记录）。
 - 新版本会话历史分页（`thread/turns/list` + `thread/items/read`）与
   `thread/read` 的兼容性：先用 `thread/read`，后续按版本切换。

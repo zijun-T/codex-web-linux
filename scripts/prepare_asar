@@ -110,4 +110,7 @@ patch --batch --forward --no-backup-if-mismatch --strip 1 --directory scratch/as
 patch --batch --forward --no-backup-if-mismatch --strip 1 --directory scratch/asar < patches/app-host-mobile-bridge.patch
 # Enable the terminal panel in the browser build (gating is desktop/mode based).
 patch --batch --forward --no-backup-if-mismatch --strip 1 --directory scratch/asar < patches/webview-terminal-browser.patch
+# Deliver approval/user-input server requests to both the desktop renderer and
+# the mobile adapter; whichever client answers first wins.
+patch --batch --forward --no-backup-if-mismatch --strip 1 --directory scratch/asar < patches/app-host-mobile-dual-dispatch.patch
 rm -rf scratch/asar/node_modules/better-sqlite3

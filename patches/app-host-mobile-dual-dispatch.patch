@@ -1,0 +1,100 @@
+--- a/.vite/build/app-server-host.js
++++ b/.vite/build/app-server-host.js
+@@ -71210,6 +71210,22 @@
+             });
+           }
+           async handleClientResponse(e, t, r) {
++            if (this.__cwDualServerRequestState) {
++              const cwKey = String(e.id);
++              const cwState = this.__cwDualServerRequestState.get(cwKey);
++              if (cwState === "answered") return;
++              if (cwState === "pending") {
++                this.__cwDualServerRequestState.set(cwKey, "answered");
++                const cwTimer = setTimeout(() => {
++                  if (
++                    this.__cwDualServerRequestState &&
++                    this.__cwDualServerRequestState.get(cwKey) === "answered"
++                  )
++                    this.__cwDualServerRequestState.delete(cwKey);
++                }, 120000);
++                cwTimer.unref?.();
++              }
++            }
+             (this.userVerification.remove(e.id),
+               this.turnCwds.observeClientResponse(e),
+               this.requestUserInputAutoResolution.stopTrackingRequest(
+@@ -73058,20 +73074,65 @@
+                   s = this.connection,
+                   o = () =>
+                     s === this.connection && i === this.hostEventHandler;
++                let cwRace =
++                  "item/commandExecution/requestApproval" === e.method ||
++                  "item/fileChange/requestApproval" === e.method ||
++                  "item/permissions/requestApproval" === e.method ||
++                  "item/tool/requestUserInput" === e.method;
++                if (cwRace) {
++                  if (null == this.__cwDualServerRequestState)
++                    this.__cwDualServerRequestState = new Map();
++                  this.__cwDualServerRequestState.set(String(e.id), "pending");
++                  this.dispatchServerRequest(e, t);
++                }
+                 return (
+                   r
+                     .then(async (r) => {
+-                      (n(),
+-                        o() &&
+-                          (r.handled
+-                            ? await this.handleClientResponse(
+-                                { id: e.id, result: r.result },
+-                                t,
+-                                o,
+-                              )
+-                            : this.dispatchServerRequest(e, t)));
++                      n();
++                      if (!o()) return;
++                      if (cwRace) {
++                        const cwKey = String(e.id);
++                        if (
++                          this.__cwDualServerRequestState.get(cwKey) !==
++                          "pending"
++                        )
++                          return;
++                        if (r.handled)
++                          await this.handleClientResponse(
++                            { id: e.id, result: r.result },
++                            t,
++                            o,
++                          );
++                        else this.__cwDualServerRequestState.delete(cwKey);
++                        return;
++                      }
++                      r.handled
++                        ? await this.handleClientResponse(
++                            { id: e.id, result: r.result },
++                            t,
++                            o,
++                          )
++                        : this.dispatchServerRequest(e, t);
+                     })
+                     .catch((r) => {
++                      if (cwRace) {
++                        const cwKey = String(e.id);
++                        if (
++                          this.__cwDualServerRequestState.get(cwKey) !==
++                          "pending"
++                        )
++                          return;
++                        this.__cwDualServerRequestState.set(cwKey, "answered");
++                        const cwTimer = setTimeout(() => {
++                          if (
++                            this.__cwDualServerRequestState &&
++                            this.__cwDualServerRequestState.get(cwKey) ===
++                              "answered"
++                          )
++                            this.__cwDualServerRequestState.delete(cwKey);
++                        }, 120000);
++                        cwTimer.unref?.();
++                      }
+                       this.logger.warning(
+                         "Desktop server request handler failed",
+                         { safe: { method: e.method }, sensitive: { error: r } },

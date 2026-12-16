@@ -75,11 +75,11 @@ CODEX_APP_SOURCE=download CODEX_WEB_DEB_URL=https://example.com/chatgpt.deb ./sc
 │   ├── verify-t5.md                      t5 独立验证报告
 │   └── shots/                            10 张验证截图
 ├── assets/                               favicon.svg、manifest.json（overlay，进 webview/）
-├── patches/                              **22 个 patch**（20 个上游 + 1 个 polyfill + 1 个浏览器终端入口）
+├── patches/                              **24 个 patch**（20 个上游 + 4 个本移植新增：polyfill、浏览器终端入口、移动端 host 桥、双端审批）
 ├── scripts/
 │   ├── prepare                           读 deb → 解资源 → 调 prepare_asar
 │   ├── prepare_asar                      解 asar、overlay、prettier、按顺序打 patch
-│   ├── verify_patches                    22 条语义断言（python3）
+│   ├── verify_patches                    24 条语义断言（python3）
 │   ├── codex_remote_proxy                上游保留
 │   └── fetch_updates/                    上游保留
 ├── src/                                  上游源码；仅 src/browser/shim.ts 改了 arch/platform
@@ -123,8 +123,8 @@ CODEX_APP_SOURCE=download CODEX_WEB_DEB_URL=https://example.com/chatgpt.deb ./sc
 |---|---|
 | `scripts/prepare` | 重写为读取本地 `/tmp/chatgpt.deb`（或 `CODEX_WEB_DEB`）的 Linux 流程；保留 download / macos-zip 分支；自动前置 Node 24 与 `node_modules/.bin` |
 | `scripts/prepare_asar` | 新增 Linux `CODEX_APP_RESOURCES` 分支；先确保 `app.asar.unpacked` 在 asar 旁再 `asar extract`；新增 `CODEX_PREPARE_STAGE=extract`；prettier 清单自动由 patch 头生成；patch 调用 `--no-backup-if-mismatch`；删除 `scratch/asar/node_modules/better-sqlite3`，保留 `@parcel/watcher` |
-| `patches/*` | 20 个上游 patch 适配 Linux（5 个目标文件改路径、2 个上下文行去掉 fuzz）；新增 `webview-crypto-randomuuid.patch`；共 22 个，顺序与原上游一致（新增 polyfill 紧随 `webview-pwa`；`webview-terminal-browser.patch` 追加在末尾） |
-| `scripts/verify_patches` | 新增（上游没有），22 条语义断言，覆盖 16 个 patch 目标文件 + 4 个终端入口 chunk |
+| `patches/*` | 20 个上游 patch 适配 Linux（5 个目标文件改路径、2 个上下文行去掉 fuzz）；新增 `webview-crypto-randomuuid.patch`、`webview-terminal-browser.patch`、`app-host-mobile-bridge.patch`、`app-host-mobile-dual-dispatch.patch`；共 24 个，顺序与原上游一致（新增 polyfill 紧随 `webview-pwa`；其余追加在末尾，双端审批补丁最后应用） |
+| `scripts/verify_patches` | 新增（上游没有），24 条语义断言，覆盖 16 个 patch 目标文件 + 4 个终端入口 chunk + 移动端 host 桥/双端审批 |
 | `src/browser/shim.ts` | `process.arch: "arm64" → "x64"`，`process.platform: "darwin" → "linux"`（第 445-446 行附近） |
 | `README.md` | 末尾追加 `## linux port (this fork: codex-web-linux)` 小节 |
 | `README-linux.md`、`recon.md`、`handoff-*`、`verification*` | 本移植新增的文档/证据 |
@@ -178,7 +178,7 @@ CODEX_WEB_DEB=/path/to/chatgpt_<ver>_amd64.deb ./scripts/prepare
 - 用 `sharp` 从 `webview/assets/app.7771f23f03.png` 生成 `pwa-icon-512.png`。
 - `CODEX_PREPARE_STAGE=extract` 可在此停下。
 - 对 `patches/*.patch` 里 `+++ b/` 列出的目标文件先跑仓库 `prettier`（原始 chunk 是压缩代码，patch 是对 prettier 后源码生成的；不跑 prettier 会全部失配）。
-- 按固定顺序执行 22 个 patch（见 §4.3），`--batch --forward --no-backup-if-mismatch --strip 1`。
+- 按固定顺序执行 24 个 patch（见 §4.3），`--batch --forward --no-backup-if-mismatch --strip 1`。
 - 末尾 `rm -rf scratch/asar/node_modules/better-sqlite3`；**保留** Linux 新增的 `@parcel/watcher`、`@parcel/watcher-linux-x64-glibc`。
 
 ### 4.3 patch 适配（重定位）
@@ -684,7 +684,7 @@ systemctl --user restart codex-web-linux.service
 | `verification/shots/` | 10 张截图（01-home、03-thread-deeplink、05-perm-menu-real、08-thread-after-cmd、15-file-browser、17-reload-persistence、19/20-8214、21-8215-home-final、verify-8215-model-picker） |
 | `verification-t3.md`、`handoff-t3.md` | t3 patch 适配与手工重放记录 |
 | `recon.md` | deb vs macOS asar 结构差异、原生模块清单、patch 目标重定位方法与 12 缺失澄清 |
-| `scripts/verify_patches` | 22 条语义断言（覆盖 16 个 patch 目标文件 + 4 个终端入口 chunk） |
+| `scripts/verify_patches` | 24 条语义断言（覆盖 16 个 patch 目标文件 + 4 个终端入口 chunk + 移动端 host 桥/双端审批） |
 
 最短自检：
 
@@ -861,6 +861,7 @@ export CODEX_WEB_CHANNELS='[
 - 上游 Electron main 里的 host 服务通过 `patches/app-host-mobile-bridge.patch`（在 host 构造函数末尾挂一行 `globalThis.__codexMobileHost = this`）暴露给同进程的 server；`src/server/mobile-host-adapter.ts` 从 `__codexMobileHost.appServerConnectionRegistry.getConnection("local")` 取连接，只调用文档化的 `sendAppServerRequest` 与内部通知/server-request 注册接口。
 - adapter 是**惰性**的：服务启动后第一次访问数据接口 / SSE 时才 attach（只访问桌面端不会挂载 adapter，也不注册任何移动端处理器）。attach 前若上游 host 还在启动，数据请求最多等待约 4 秒；仍不可用则返回 `503 {"error":"app_host_unavailable"}`。
 - 通知订阅：`item/agentMessage/delta`、`turn/started`、`turn/completed`、`serverRequest/resolved`、`error`（另有 `item/*` 等但当前只处理这些）；server request：`item/commandExecution/requestApproval`、`item/fileChange/requestApproval`、`item/permissions/requestApproval`、`item/tool/requestUserInput`。
+- server request 双端派发：`patches/app-host-mobile-dual-dispatch.patch` 修改 `app-server-host` 的 server request 路由，使得主进程注册了处理器的审批/提问仍会派发给桌面渲染端；`handleClientResponse` 对同一请求只接受第一个应答（桌面或移动端），另一端由 `serverRequest/resolved` 关闭。
 - `/m` **不提供**任意 app-server 方法透传；只暴露下表的少量能力。
 
 | 方法 | 路径 | 说明 |
@@ -915,7 +916,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "$BASE/m/api/threads"
 
 - 只覆盖轻量浏览/对话/审批/模型切换，以及新建线程（`POST /m/api/threads`）与中断当前 turn（`POST /m/api/threads/:id/interrupt`）；桌面端的终端、文件树、工作区选择等能力不在 `/m` 中，仍使用桌面端。没有 steer、归档等入口。
 - 同一线程同一时间只允许一个活动 turn（客户端需在发送期间禁用输入并等待 `done`）；移动端发出的 turn 结束前，其他客户端对同一线程的发送也会被拒绝。
-- **审批路由取舍**：一旦 `/m` 数据接口/SSE 被访问，adapter 就向当前进程的 app-server 连接注册 `commandExecution`/`fileChange`/`permissions` 审批与 `requestUserInput` 的处理器；这些 server request 会先被移动端接管，桌面浏览器标签页收不到原始审批卡（只能通过 `serverRequest/resolved` 得知已处理）。只使用桌面端、从未访问 `/m` 数据接口的部署不受影响；`mcpServer/elicitation/request` 未注册，仍留给桌面端。adapter 在当前进程生命周期内不会卸载：未决审批只有在 `/m` 处理、收到 `serverRequest/resolved` 或进程退出时才会结清，SSE 断开本身不会自动拒绝。
+- **审批/提问双端派发（先答先赢）**：一旦 `/m` 数据接口/SSE 被访问，adapter 就向当前进程的 app-server 连接注册 `commandExecution`/`fileChange`/`permissions` 审批与 `requestUserInput` 的处理器；`patches/app-host-mobile-dual-dispatch.patch` 让 `app-server-host` 同时把这几类 server request 派发给桌面渲染端，**移动端与桌面端看到同一请求，任一端先回答即生效**，另一端收到 `serverRequest/resolved` 后自动关闭审批卡。`mcpServer/elicitation/request` 未注册，仍只给桌面端。adapter 在当前进程生命周期内不会卸载；未决审批只有在任一端处理或收到 `serverRequest/resolved` 后才会结清，SSE 断开本身不会自动拒绝。实测流程见 `verification-dual-approval.md`。
 - 会话历史只映射 `userMessage`/`agentMessage` 文本，reasoning/command/fileChange 等 item 不展示；`thread/read` 一次取回整个线程，长会话较大。
 - `POST /m/api/settings` 通过 `config/batchWrite` 修改当前 `CODEX_HOME` 的用户配置（`model`、`model_reasoning_effort`）并热加载，会影响同一 `CODEX_HOME` 下的其他客户端；模型切换不按线程隔离。
 - 事件缓冲、active turn 与待决审批仅保存在进程内存中，服务重启即丢失；多实例之间不共享。非 `thread/read` 能映射的字段（item 时间戳等）可能缺失。

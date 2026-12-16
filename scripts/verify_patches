@@ -186,6 +186,13 @@ C("webview-terminal-browser",
   and has(f916t, "J = !!(0, eo.canOpenTerminalPanelTab)(eG)")
   and all(terminal_entry_ok(x) for x in [f340t, f784, f916t]))
 
+C("app-host-mobile-dual-dispatch",
+  "审批/提问 server request 同时派发给桌面渲染端与移动端，先应答者生效（__cwDualServerRequestState）",
+  has(fhost, "this.__cwDualServerRequestState = new Map()")
+  and has(fhost, '"item/tool/requestUserInput" === e.method')
+  and has(fhost, 'this.__cwDualServerRequestState.set(cwKey, "answered")'))
+
+
 fails = 0
 for p, d, ok in checks:
     print(("PASS " if ok else "FAIL ") + p.ljust(42) + " :: " + d)

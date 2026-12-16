@@ -927,21 +927,19 @@ try {
     } else {
       await skip(
         "live approval / question card",
-        "no pending approval in this run: threads here use approval_policy=never, and a thread with " +
-          "on-request + restricted sandbox fails before any tool call with provider error " +
-          "\"collaboration.wait_agent is reserved ... schema mismatch\". Card UI is covered by the " +
-          "demo-fixtures check below; POST /m/api/approvals/:id is covered by 404/400 validation / notes.",
+        "no pending approval in this run: the default local config uses approval_policy=never; " +
+          "a dedicated on-request/workspace-write test environment can raise real approvals " +
+          "(see verification-dual-approval.md). Card UI is covered by the demo-fixtures check " +
+          "below; POST /m/api/approvals/:id is covered by 404/400 validation / notes.",
       );
     }
   }
 
-  // Live approval requests cannot be raised in this local setup: threads with
-  // a saved on-request policy + restricted sandbox get their tool list rejected
-  // by the CPA provider before any tool call ("collaboration.wait_agent is
-  // reserved ... schema mismatch"). The approval card UI is therefore verified
-  // against the frontend's built-in demo fixtures (pure static, no backend
-  // state), while the approval API itself is validated by the 404/400 checks
-  // recorded in verification notes.
+  // The default local instance runs with approval_policy=never, so live
+  // approvals do not occur here. The approval card UI is verified against the
+  // frontend's built-in demo fixtures (pure static, no backend state); real
+  // approval requests (desktop-first and mobile-first) are covered by the
+  // dedicated environment described in verification-dual-approval.md.
   if (process.env.SMOKE_SKIP_DEMO_APPROVAL !== "1") {
     await check("approval / question cards render and resolve (demo fixtures)", async () => {
       const demoPage = await browser.newPage();

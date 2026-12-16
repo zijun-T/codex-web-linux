@@ -293,13 +293,13 @@ adb shell am start -n com.zijun.codexmobile/.MainActivity
   origin；未做额外加密（设备已 root 或备份被取出时可读）。
 - 服务端仍保留 `/m` 移动网页版给浏览器使用；本 App **不加载 `/m` 网页资源**，只调用
   `/m/api/*`、`/api/login`、`/api/logout`，不打开外部链接。
-- **审批会接管桌面端的 server request（已知取舍）**：一旦某个 codex-web 服务进程的
-  `/m/api/*`（含 SSE）被访问——使用本 App 或打开浏览器 `/m` 都算——其移动端 adapter 会
-  注册命令执行 / 文件变更 / 权限审批与 `requestUserInput` 的处理器。这些 server request
-  会先到移动端，**桌面浏览器标签页收不到原始审批卡**（只能通过 `serverRequest/resolved`
-  得知已在别处处理）；只使用桌面端、从未访问 `/m` 接口的部署不受影响；
-  `mcpServer/elicitation/request` 不在接管范围内，仍留给桌面端。未决审批只有在本 App 内
-  处理、在桌面端收到 resolved 或服务进程退出后才会结清（SSE 断开本身不会自动拒绝）。
+- **审批/提问双端派发（先答先赢）**：一旦某个 codex-web 服务进程的 `/m/api/*`（含 SSE）
+  被访问——使用本 App 或打开浏览器 `/m` 都算——其移动端 adapter 会注册命令执行 /
+  文件变更 / 权限审批与 `requestUserInput` 的处理器；`patches/app-host-mobile-dual-dispatch.patch`
+  让这些 server request 仍同时派发给桌面渲染端。桌面标签页与本 App 会看到同一张审批卡，
+  **任一端先回答即生效**，另一端收到 `serverRequest/resolved` 后自动关闭；
+  `mcpServer/elicitation/request` 不接管，仍只给桌面端。未决审批在本 App、桌面端或服务端
+  处理前一直保留（SSE 断开本身不会自动拒绝）。
 - 会话历史只展示 `userMessage` / `agentMessage` 文本，reasoning、命令输出、文件变更等
   其他 item 不在消息列表里显示；待审批的命令会单独出现在审批卡中。
 - 同一会话同一时间只允许一个进行中的 turn：生成期间其他客户端对同一会话的发送会被拒绝
