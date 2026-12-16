@@ -6,6 +6,13 @@
 - 结论：**通过**。原生 Java 客户端已完全替代 WebView，`assembleDebug` 与 `lintDebug` 成功，APK 结构/清单/签名符合预期，`/m/api` 协议级检查 47 项通过、0 失败、2 项因本机环境跳过；**未做真机/模拟器运行**（本机无 KVM，SDK 无 emulator 与 system-images）。
 - 本文件不含密钥与个人路径；生产/内网地址统一写作 `192.0.2.10`，本机隔离实例写作 `127.0.0.1:18215`。
 
+> 2026-12-16 更新（v1.2.1）：真机点击“打开”进入会话列表时闪退，Robolectric 复现为
+> `activity_threads.xml` 中 `retry_button` 缺少 `android:layout_height`，布局加载抛
+> `InflateException`。已补 `46dp`，并新增 `scripts/check-android-layouts.py`（7 个 layout 全过）；
+> 临时 Robolectric 验证 4 个 Activity 启动与全部 layout inflate 在 SDK 26 / 35 均通过（测试依赖未加入仓库）。
+> 重建 APK 为 **1.2.1（versionCode 3）**，`145,908 bytes`，SHA256
+> `f21c15d9d6db470eab820d827b54bfbd1a38ff7e0452b40f17d83352d6cc1e60`。
+
 ## 1. 静态检查（无 WebView）
 
 对 `android/app/src`、`android/app/build.gradle` 与 APK 内 dex 的检查：
@@ -61,8 +68,8 @@ cd android
 | 项 | 实测值 |
 | --- | --- |
 | APK 路径 | `android/app/build/outputs/apk/debug/app-debug.apk` |
-| 大小 | **145,904 bytes** |
-| SHA256 | `d60c6242f97b5a55049998931bfaa4f2830951717ad1286d9769b8a3b5dddccd` |
+| 大小 | **145,908 bytes**（v1.2.1） |
+| SHA256 | `f21c15d9d6db470eab820d827b54bfbd1a38ff7e0452b40f17d83352d6cc1e60` |
 | 类型 | debug（`application-debuggable`；未构建 release，仓库无 release 签名配置） |
 | 归档条目 | 36 个，含 `classes.dex`、`classes2.dex`、`res/*`、`META-INF/*`；无 `assets/` |
 | 签名（`apksigner verify --verbose --print-certs`） | `Verifies`；v2=true，v1/v3/v3.1/v4=false；1 个签名者 `C=US, O=Android, CN=Android Debug`（RSA 2048，debug 证书）；证书 SHA-256 `a9edac8b…e27d55` |
@@ -71,7 +78,7 @@ cd android
 
 | Manifest 项 | 实测值 |
 | --- | --- |
-| package / version | `com.zijun.codexmobile`，versionCode `2`，versionName `1.2.0` |
+| package / version | `com.zijun.codexmobile`，versionCode `3`，versionName `1.2.1` |
 | compileSdk / targetSdk / minSdk | 35 / 35 / 26 |
 | 权限 | 仅 `android.permission.INTERNET`（`aapt dump badging` 只有这一项） |
 | 应用名 | `Codex Mobile` |

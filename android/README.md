@@ -7,7 +7,7 @@ codex-web 的 Android 原生客户端：界面全部由本地 Android 组件绘�
 
 - 应用名：**Codex Mobile**
 - 包名 / applicationId：`com.zijun.codexmobile`
-- 版本：`1.2.0`（versionCode 2）
+- 版本：`1.2.1`（versionCode 3；修复打开会话列表时 Retry 按钮缺 `layout_height` 导致的闪退）
 - minSdk 26（Android 8.0+），targetSdk / compileSdk 35
 - 纯 Java + 平台框架 API，**无第三方依赖**（没有 AndroidX / Material / Kotlin）
 - 仅申请 `INTERNET` 权限；`allowBackup="false"`
@@ -126,7 +126,7 @@ android/
 ├── local.properties             # 本机 SDK 路径（.gitignore，不入库）
 ├── .gitignore                   # 忽略 build/、.gradle/、APK、签名文件等
 └── app/
-    ├── build.gradle             # compileSdk 35 / minSdk 26 / targetSdk 35 / 1.2.0 (2)
+    ├── build.gradle             # compileSdk 35 / minSdk 26 / targetSdk 35 / 1.2.1 (3)
     └── src/main/
         ├── AndroidManifest.xml  # 4 个 Activity，无 WebView
         ├── java/com/zijun/codexmobile/
@@ -240,12 +240,18 @@ adb shell am start -n com.zijun.codexmobile/.MainActivity
 ## 验证记录（本机）
 
 - 当前 debug APK（`android/app/build/outputs/apk/debug/app-debug.apk`，不入库）已按
-  `1.2.0`（versionCode 2）构建。`aapt2 dump badging` 实测：package
-  `com.zijun.codexmobile`、versionCode 2、versionName 1.2.0、minSdk 26、targetSdk 35、
+  `1.2.1`（versionCode 3）构建：`145,908 bytes`，SHA256
+  `f21c15d9d6db470eab820d827b54bfbd1a38ff7e0452b40f17d83352d6cc1e60`。`aapt2 dump badging` 实测：package
+  `com.zijun.codexmobile`、versionCode 3、versionName 1.2.1、minSdk 26、targetSdk 35、
   compileSdk 35，仅 `android.permission.INTERNET`，应用名 `Codex Mobile`，启动 Activity
   为 `MainActivity`；`aapt2 dump xmltree` 的 `AndroidManifest.xml` 中有 4 个 Activity
   （`MainActivity` / `ThreadListActivity` / `ChatActivity` / `LoginActivity`），
   `usesCleartextTraffic=true`、`allowBackup=false`，没有 WebView 相关声明。
+- **2026-12-16 闪退修复（1.2.1）**：`res/layout/activity_threads.xml` 的 `retry_button` 缺少
+  `android:layout_height`，点击“打开”进入会话列表时 `LayoutInflater` 抛 `InflateException`
+  （Robolectric 复现）。已补 `46dp`；`scripts/check-android-layouts.py` 检查 7 个 layout 通过；临时
+  Robolectric（不入仓库依赖）对 MainActivity / ThreadListActivity / LoginActivity / ChatActivity
+  的启动与全部 layout inflate 测试在 SDK 26 / 35 均通过。
 - `./gradlew lintDebug`：0 errors，19 warnings（`InsecureBaseConfiguration`（有意允许
   内网明文）、`DataExtractionRules`（`allowBackup=false` 的弃用提示）、`Overdraw` ×5、
   `UnusedResources` ×5、`RtlHardcoded` ×4、`HardcodedText` ×2、`UselessParent` ×1）。
