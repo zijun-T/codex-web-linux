@@ -525,6 +525,9 @@ const buildFlavor: "prod" | "dev" | "agent" | string = "prod";
 Object.assign(globalThis, {
   process: {
     argv: [],
+    // The Linux preload reads process.env.XDG_SESSION_TYPE for its user agent.
+    // A browser has no desktop session; never forward the host environment.
+    env: {},
     arch: "x64",
     platform: "linux",
     versions: { ...electronVersions },
