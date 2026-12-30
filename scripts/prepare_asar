@@ -118,4 +118,5 @@ apply_patch patches/webview-terminal-browser.patch
 # Deliver approval/user-input server requests to both the desktop renderer and
 # the mobile adapter; whichever client answers first wins.
 apply_patch patches/app-host-mobile-dual-dispatch.patch
+node scripts/version-webview.mjs
 rm -rf scratch/asar/node_modules/better-sqlite3
