@@ -1,11 +1,11 @@
 --- a/webview/assets/async/116919.ac21b963d0.js
 +++ b/webview/assets/async/116919.ac21b963d0.js
-@@ -37489,7 +37489,7 @@
-       let nm = (0, en.K)(ei),
-         ng = `${te ?? 0}px`,
-         nv = td ? "var(--height-toolbar-sm)" : "0px",
--        ny = `${tc.left / ts + 6}px`,
-+        ny = "0px",
-         nb = `${tc.right / ts}px`,
-         nx = eB ? void 0 : t3;
-       eO[115] !== tg ||
+@@ -36273,7 +36273,7 @@
+       let tF = ea.K(L),
+         tU = `${0.25 / Math.fround(eX)}px`,
+         tK = eQ ? `calc(var(--height-toolbar-sm) / ${eJ.scale})` : "0px",
+-        tB = `${eZ.left / eX + 6}px`,
++        tB = "0px",
+         tG = `${eZ.right / eX}px`,
+         tH = eE ? void 0 : ty;
+       eg[87] !== e5 ||

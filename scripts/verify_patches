@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import os, re, sys
+from functools import lru_cache
 
 R = "scratch/asar/"
 
 
+@lru_cache(maxsize=None)
 def read(p):
     return open(R + p, encoding="utf-8", errors="surrogateescape").read()
 
@@ -33,25 +35,10 @@ fpreload = ".vite/build/preload.js"
 fworker = ".vite/build/worker.js"
 
 checks = []
-# These historic features moved or were removed in the 26.1218 renderer. They
-# are intentionally reported as SKIP rather than making an otherwise healthy
-# rebuild fail; their old unified hunks remain documented for a future port.
-KNOWN_MOVED = {
-    "webview-thread-title",
-    "webview-initial-route",
-    "webview-electron-shim-close-sidebar",
-    "webview-prosemirror-inputmode",
-    "webview-statsig-override-adapter",
-    "webview-statsig-bootstrap-retry",
-    "webview-prompt-search-param",
-    "webview-safe-header-left",
-    "webview-app-host-services",
-    "app-host-mobile-dual-dispatch",
-}
 
 
 def C(patch, desc, ok):
-    checks.append((patch, desc, None if patch in KNOWN_MOVED and not ok else bool(ok)))
+    checks.append((patch, desc, bool(ok)))
 
 
 C("webview-remove-csp",
@@ -59,7 +46,7 @@ C("webview-remove-csp",
   lacks(findex, "Content-Security-Policy") and lacks(findex, "default-src 'none'"))
 
 C("webview-style",
-  "index.html 含 safe-header-left 变量 + 启动 logo overflow:hidden + 448563 新 hash 引用",
+  "index.html 含 safe-header-left 变量、启动 logo overflow:hidden 和主包引用",
   has(findex, "--spacing-token-safe-header-left: 0px;")
   and has(findex, "overflow: hidden;")
   and has(findex, 'content="/assets/async/509236.83f99fbcdc.js"'))
@@ -87,26 +74,26 @@ C("webview-crypto-randomuuid",
   and has(findex, "crypto.randomUUID"))
 
 C("webview-thread-title",
-  "126753 含 hostedThreadTitle 并设置 document.title",
-  has(f126, "hostedThreadTitle")
+  "监听会话标题并设置 document.title",
+  has(f126, "hostedThreadTitle = o.L(l.W(v.YD, { hostId: w, threadId: p }))")
   and has(f126, "document.title = `${title} | Codex`"))
 
 C("webview-initial-route",
-  "448563 初始路由/导航回调/初始侧栏状态生效",
-  has(f448, "C ?? [window.__ELECTRON_SHIM__.initialRoute]")
-  and has(f448, "onMemoryNavigationChanged")
-  and has(f448, "return window.__ELECTRON_SHIM__.initialSidebarState;"))
+  "初始路由、导航回调和侧栏状态",
+  has(f448, "S ?? [window.__ELECTRON_SHIM__.initialRoute]")
+  and has(f448, "window.__ELECTRON_SHIM__.onMemoryNavigationChanged({")
+  and read(f448).count("return window.__ELECTRON_SHIM__.initialSidebarState;") == 2)
 
 C("webview-electron-shim-close-sidebar",
-  "925098 暴露 __ELECTRON_SHIM__.closeSidebar",
-  has(f925, "window.__ELECTRON_SHIM__.closeSidebar = () => {"))
+  "暴露 __ELECTRON_SHIM__.closeSidebar",
+  has(f925, "window.__ELECTRON_SHIM__.closeSidebar = () => {")
+  and has(f925, "tM.f(eS, !1, { animate: t });"))
 
 C("webview-prosemirror-inputmode",
-  "868961 含 pointerInput/setPointerInput/inputmode:none 逻辑",
-  has("webview/assets/async/509236.83f99fbcdc.js", "pointerInput = false")
-  and has("webview/assets/async/509236.83f99fbcdc.js",
-          "setPointerInput = (enabled) => {")
-  and has("webview/assets/async/509236.83f99fbcdc.js", 'inputmode: "none"'))
+  "编辑器支持指针激活和失焦时收起软键盘",
+  has(f448, "pointerInput = false") and has(f448, 'inputmode: "none"')
+  and read(f448).count("setPointerInput(true);") == 2
+  and has(f448, "setPointerInput(false);"))
 
 C("webview-use-atfs-for-local-files",
   "448563 去掉 app://fs 前缀（本地文件走 atfs）",
@@ -122,9 +109,9 @@ C("webview-statsig-bootstrap-retry",
 
 C("webview-prompt-search-param",
   "三文件 ?prompt= 搜索参数回填生效",
-  has(f386, 'urlPrompt: new URLSearchParams(ek.search).get("prompt") ?? void 0')
-  and has(f418, 't.prefillPrompt ?? new URLSearchParams(P.search).get("prompt")')
-  and has(f650, 't.prefillPrompt ?? new URLSearchParams(x.search).get("prompt")'))
+  has(f386, 'urlPrompt: new URLSearchParams(eU.search).get("prompt") ?? void 0')
+  and has(f418, 't.prefillPrompt ?? new URLSearchParams(O.search).get("prompt")')
+  and has(f650, 't.prefillPrompt ?? new URLSearchParams(L.search).get("prompt")'))
 
 
 def sentry_dsn(p):
@@ -144,13 +131,13 @@ C("sentry-disable-webview",
   len(re.findall(r"enabled: !1,\n\s+beforeBreadcrumb:", read(f448))) >= 1)
 
 C("preload-disable-device-check",
-  "preload.js deviceCheckSupported 固定 false",
-  (has(fpreload, "deviceCheckSupported: false,")
-   or (lacks(fpreload, "deviceCheckSupported") and lacks(fpreload, "arm64"))))
+  "新版 preload 已移除 deviceCheckSupported，Linux 读取的环境变量由浏览器 shim 提供",
+  lacks(fpreload, "deviceCheckSupported") and has(fpreload, 'process.env.XDG_SESSION_TYPE')
+  and has('webview/assets/preload.js', 'env: {}'))
 
 C("webview-safe-header-left",
-  "925098 安全区左偏移固定 0px",
-  has(f925, 'ny = "0px",') and lacks(f925, "tc.left / ts + 6"))
+  "安全区左偏移固定 0px",
+  has(f925, 'tB = "0px",') and has(f925, '"--spacing-token-safe-header-left": tB,'))
 
 
 def enc_ok(p, allow_legacy=0):
@@ -160,15 +147,14 @@ def enc_ok(p, allow_legacy=0):
 
 
 C("app-host-json-rpc",
-  "230294/807590/923553/app-server-host 的 encodingLevel 改 jsonCompatible；early-868 目标类改 jsonCompatible 且保留 1 处上游未改的另一类",
+  "三个浏览器传输副本和两个宿主传输使用 jsonCompatible",
   all(enc_ok(x) for x in [f230, f807, f923, fhost])
   and enc_ok(f868, allow_legacy=0)
   and has(f868, 'class s {\n        beginSend;\n        onSendFailure;\n        encodingLevel = "jsonCompatible";'))
 
 C("webview-app-host-services",
-  "448563 合并 __ELECTRON_SHIM__.services 到 appServices",
-  has(f448, "...(await eO.appHost.services),")
-  and has(f448, "...window.__ELECTRON_SHIM__?.services,"))
+  "在新版 setAppServices 中合并浏览器本地服务",
+  has('webview/assets/348410.e08b6b9399.js', 'c = { ...e, ...window.__ELECTRON_SHIM__?.services };'))
 
 C("app-host-browser-windows",
   "新版 bootstrap 注册 setRendererWindowFactory 并创建主窗口",
@@ -195,28 +181,29 @@ def terminal_entry_ok(p):
 
 C("webview-terminal-browser",
   "浏览器可用终端入口：去掉 coding-mode/access 门控，Terminal 菜单项不要求 codex access",
-  all("canOpenTerminalPanelTab" in read(x) for x in [f619, f784, f340t, f916t])
-  and all(terminal_entry_ok(x) for x in [f340t, f784, f916t]))
+  has(f619, 'e = d && w.canOpenTerminalPanelTab(o)')
+  and has('webview/assets/async/8142.1c814dd7ba.js', 'e = u && v.canOpenTerminalPanelTab(c)')
+  and all(terminal_entry_ok(x) and re.search(r'= !!\w+\.canOpenTerminalPanelTab\(', read(x))
+          for x in [f340t, f784, f916t, 'webview/assets/async/306781.d61700ccde.js',
+                    'webview/assets/async/616297.203ef05962.js']))
 
 C("app-host-mobile-dual-dispatch",
   "审批/提问 server request 同时派发给桌面渲染端与移动端，先应答者生效（__cwDualServerRequestState）",
   has(fhost, "this.__cwDualServerRequestState = new Map()")
+  and has(fhost, 'this.__cwDualServerRequestState.set(cwKey, "pending");')
+  and has(fhost, 'this.dispatchServerRequest(e, n);')
   and has(fhost, '"item/tool/requestUserInput" === e.method')
   and has(fhost, 'this.__cwDualServerRequestState.set(cwKey, "answered")'))
 
 
 fails = 0
-skipped = 0
 for p, d, ok in checks:
-    if ok is None:
-        label = "SKIP "
-        skipped += 1
-    elif ok:
+    if ok:
         label = "PASS "
     else:
         label = "FAIL "
         fails += 1
     print(label + p.ljust(42) + " :: " + d)
-print("\nSUMMARY: %d checks, %d passed, %d skipped, %d failed" %
-      (len(checks), len(checks) - fails - skipped, skipped, fails))
+print("\nSUMMARY: %d checks, %d passed, %d failed" %
+      (len(checks), len(checks) - fails, fails))
 sys.exit(1 if fails else 0)

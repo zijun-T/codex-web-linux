@@ -1,14 +1,11 @@
---- a/webview/assets/async/509236.83f99fbcdc.js
-+++ b/webview/assets/async/509236.83f99fbcdc.js
-@@ -418841,7 +418841,10 @@
-       var e;
-       ((0, p.x_)(),
-         (0, eO.setAppHost)((0, eP.o)(ew)),
--        (0, eO.setAppServices)(await eO.appHost.services),
-+        (0, eO.setAppServices)({
-+          ...(await eO.appHost.services),
-+          ...window.__ELECTRON_SHIM__?.services,
-+        }),
-         null != (e = eO.appServices.applicationMenu) &&
-           (window.showNativeContextMenu = async (t, n) => {
-             let r = { stack: [], error: void 0, hasError: !1 };
+--- a/webview/assets/348410.e08b6b9399.js
++++ b/webview/assets/348410.e08b6b9399.js
+@@ -739,7 +739,7 @@
+               f = e;
+             },
+             setAppServices: function (e) {
+-              c = e;
++              c = { ...e, ...window.__ELECTRON_SHIM__?.services };
+             },
+           },
+         ));

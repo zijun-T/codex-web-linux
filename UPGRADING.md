@@ -7,10 +7,21 @@ Codex Desktop.
 
 As of 2026-12-30 the Linux source package is official ChatGPT deb
 `26.1218.102019` (amd64). Its Rspack build renames and merges several async
-chunks, so the checked-in patch paths are rewritten to the current chunk names
-and `scripts/compat-26.1218.py` applies the few semantic migrations that a
-unified diff cannot locate. `scripts/prepare_asar` logs a warning for an old
-hunk that is no longer present instead of aborting the rebuild.
+chunks. The 23 patches are applied with zero fuzz; a rejected hunk stops the
+build. The old device capability flag was removed upstream. Build in a separate
+directory, keep the current deployment available for rollback, and run:
+
+```bash
+CODEX_APP_SOURCE=download APP_VERSION=26.1218.102019 bash scripts/prepare
+npm run build:browser && npm run build:server
+python3 scripts/verify_patches
+node scripts/precompress-assets.mjs --force
+```
+
+All 24 checks must pass. In a fresh browser, verify the editor renders after
+login: static HTTP checks alone cannot detect a preload exception. Use a
+private network or an authenticated gateway. The macOS steps below are for
+upstream porting only, not the Linux deployment procedure.
 
 ## backing up
 

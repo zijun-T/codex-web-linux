@@ -889,6 +889,10 @@ function createSessionStub(label) {
         once: emitter.once,
         protocol,
         removeListener: emitter.removeListener,
+        // Browser downloads are managed by the client, not an Electron session.
+        setDownloadWarningHandler(...args) {
+            log(`${label}.setDownloadWarningHandler`, args);
+        },
         setOpenURLHandler(...args) {
             log(`${label}.setOpenURLHandler`, args);
         },

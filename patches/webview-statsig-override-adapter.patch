@@ -1,10 +1,10 @@
 --- a/webview/assets/async/509236.83f99fbcdc.js
 +++ b/webview/assets/async/509236.83f99fbcdc.js
-@@ -248934,6 +248934,7 @@
-     function rv(e) {
+@@ -370402,6 +370402,7 @@
+     function rS(e) {
        let t = {
-         ...ra,
+         ...rh,
 +        overrideAdapter: window.__ELECTRON_SHIM__.overrideAdapter,
          enableLiveValuesAutoRefresh: !0,
-         ...(!0 === e && !(0, el.lG)()
+         ...(!0 === e && !es.l()
            ? {}

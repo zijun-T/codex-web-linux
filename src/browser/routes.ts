@@ -17,9 +17,11 @@ export function mapBrowserPathToInitialRoute(pathname: string, search: string) {
     };
   }
 
-  return {
-    memoryPath: mapBrowserPathToRoute(pathname),
-  };
+  const prompt = new URLSearchParams(search).get("prompt");
+  if (pathname === "/" && prompt) {
+    return { memoryPath: `/?${new URLSearchParams({ prompt })}` };
+  }
+  return { memoryPath: mapBrowserPathToRoute(pathname) };
 }
 
 function mapBrowserPathToRoute(pathname: string): string {

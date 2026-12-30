@@ -1,37 +1,37 @@
 --- a/webview/assets/async/277344.a671c31f00.js
 +++ b/webview/assets/async/277344.a671c31f00.js
-@@ -4417,7 +4417,7 @@
-         mode: tS,
-         location: ek,
-         navigate: e2,
+@@ -3693,7 +3693,7 @@
+         mode: tD,
+         location: eU,
+         navigate: tf,
 -        urlPrompt: void 0,
-+        urlPrompt: new URLSearchParams(ek.search).get("prompt") ?? void 0,
-         getNativeInput: eq ? W.rs : void 0,
-         onDraftChanged: () => {
-           (eq &&
++        urlPrompt: new URLSearchParams(eU.search).get("prompt") ?? void 0,
+         getNativeInput: e7 ? Y.r : void 0,
+         onDraftChanged: ed,
+       });
 --- a/webview/assets/async/448720.f71c884f90.js
 +++ b/webview/assets/async/448720.f71c884f90.js
-@@ -5915,8 +5915,8 @@
-             R = (0, s.Zp)(),
-             O = null != S;
-           _[0] !== T ? ((t = T ?? {}), (_[0] = T), (_[1] = t)) : (t = _[1]);
+@@ -6806,8 +6806,8 @@
+             j = s.Ic(),
+             L = null != E;
+           I[0] !== R ? ((t = R ?? {}), (I[0] = R), (I[1] = t)) : (t = I[1]);
 -          let {
--              prefillPrompt: j,
-+          let j = t.prefillPrompt ?? new URLSearchParams(P.search).get("prompt"),
-+            {
+-              prefillPrompt: P,
++          let P = t.prefillPrompt ?? new URLSearchParams(O.search).get("prompt"),
++              {
                prefillPluginMentionIcon: F,
-               prefillPromptFormat: L,
-               prefillPromptOnlyIfEmpty: U,
+               prefillPromptFormat: D,
+               prefillPromptOnlyIfEmpty: N,
 --- a/webview/assets/async/322447.da2e114405.js
 +++ b/webview/assets/async/322447.da2e114405.js
-@@ -5439,8 +5439,8 @@
-             R = (0, s.Zp)(),
-             M = null != w;
-           k[0] !== T ? ((t = T ?? {}), (k[0] = T), (k[1] = t)) : (t = k[1]);
+@@ -2418,8 +2418,8 @@
+             M = u.Ic(),
+             x = null != k;
+           y[0] !== R ? ((t = R ?? {}), (y[0] = R), (y[1] = t)) : (t = y[1]);
 -          let {
--              prefillPrompt: L,
-+          let L = t.prefillPrompt ?? new URLSearchParams(x.search).get("prompt"),
-+            {
-               prefillPluginMentionIcon: N,
+-              prefillPrompt: U,
++          let U = t.prefillPrompt ?? new URLSearchParams(L.search).get("prompt"),
++              {
+               prefillPluginMentionIcon: j,
                prefillPromptFormat: D,
-               prefillPromptOnlyIfEmpty: j,
+               prefillPromptOnlyIfEmpty: K,

@@ -1,9 +1,9 @@
 --- a/webview/assets/async/509236.83f99fbcdc.js
 +++ b/webview/assets/async/509236.83f99fbcdc.js
-@@ -950,16 +950,24 @@
-                     : null;
+@@ -395034,16 +395034,24 @@
                  },
                })),
+         tL = new WeakMap(),
 +        pointerInput = false,
 +        getAttributes = () => ({
 +          "aria-multiline": "true",
@@ -16,11 +16,11 @@
 +        setPointerInput = (enabled) => {
 +          if (pointerInput === enabled) return;
 +          pointerInput = enabled;
-+          if (!tv.isDestroyed) tv.setProps({ attributes: getAttributes });
++          if (!tj.isDestroyed) tj.setProps({ attributes: getAttributes });
 +        },
-         tw = {
-           domParser:
-             null == e8 ? void 0 : new eR(tt, M.S4.fromSchema(tt).rules),
+         tU = {
+           scrollThreshold: { top: 0, right: 0, bottom: 5, left: 0 },
+           domParser: null == ts ? void 0 : new eK(tc, T.S.fromSchema(tc).rules),
 -          attributes: {
 -            "aria-multiline": "true",
 -            dir: "auto",
@@ -29,17 +29,17 @@
 -            tabindex: "0",
 -          },
 +          attributes: getAttributes,
-           transformPastedText: tc.transformPastedText,
+           transformPastedText: tS.transformPastedText,
            transformPastedHTML(e) {
-             if ((tc.transformPastedHTML(e), e.length > 1e5)) return " ";
-@@ -1575,7 +1583,18 @@
-             },
-             beforeinput: eA.fh,
-             keydown: (e, t) => tc.handleKeyEvent(t),
--            mousedown: (e, t) => tc.handleMouseDown(t),
+             if ((tS.transformPastedHTML(e), e.length > 1e5)) return " ";
+@@ -395654,7 +395662,18 @@
+               ) && (t.preventDefault(), !0),
+             beforeinput: eL.f,
+             keydown: (e, t) => tS.handleKeyEvent(t),
+-            mousedown: (e, t) => tS.handleMouseDown(t),
 +            mousedown(e, t) {
 +              setPointerInput(true);
-+              return tc.handleMouseDown(t);
++              return tS.handleMouseDown(t);
 +            },
 +            touchstart() {
 +              setPointerInput(true);
@@ -50,5 +50,5 @@
 +              return false;
 +            },
              keyup(e, t) {
-               tc.handleKeyEvent(t);
-               let { $from: n, empty: i } = e.state.selection;
+               tS.handleKeyEvent(t);
+               let { $from: n, empty: r } = e.state.selection;

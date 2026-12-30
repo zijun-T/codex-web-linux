@@ -16,7 +16,7 @@
 
 ---
 
-> **2026-12-30 更新**：已切换到官方 Linux deb `26.1218.102019`（540,888,730 字节，sha256 `1b51bd484ca2c148fd7bee1f10254dce95750dc8c8853d6e8aa9c10072b6e90b`）。由于该版本重命名并合并了 Rspack chunks，旧 patch 中仍有部分功能在 `scripts/compat-26.1218.py` 中做兼容迁移；重建时会对无法定位的历史 hunk 输出 warning，但不会阻断构建。
+> **2026-12-30 更新**：当前基线为官方 Linux deb `26.1218.102019`。23 个补丁均按新版资源重新定位，`prepare_asar` 禁止模糊匹配，失败立即中止。旧版的 `deviceCheckSupported` 字段已由上游删除，因此不再打该补丁。构建浏览器资源后运行 `python3 scripts/verify_patches` 做 24 项静态检查，再用新浏览器会话确认输入框可见。下文带旧版本号、主机名和日期的部署记录仅为历史参考。
 
 ## 1. 来源包（官方 Linux .deb）
 
@@ -28,11 +28,11 @@
 | 文件大小 | 540,888,730 字节 |
 | 文件时间 | 官方 latest `last-modified: Mon, 28 Dec 2026 16:18:18 GMT` |
 | 已校验 sha256 | `1b51bd484ca2c148fd7bee1f10254dce95750dc8c8853d6e8aa9c10072b6e90b` |
-| 官方版本化 URL | 官方 latest 通道（下载时解析版本为 `26.1218.102019`） |
+| 官方版本化 URL | `https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1218.102019_amd64.deb` |
 | 官方 latest 通道 | `https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb`（2026-12-30 校验） |
 | 官方下载说明 | <https://learn.chatgpt.com/docs/linux/linux-app> |
 
-- 本地副本：`/tmp/chatgpt.deb`（**2026-12-15 修复期间暂留**，尺寸/版本与官方版本化 URL 一致；重建不依赖它也能先从 `scratch/deb` 运行 `prepare_asar`，见 §5）。
+- 本地副本：通过 `CODEX_WEB_DEB` 指定已验证的 deb 路径。请勿假定临时目录中的文件仍然存在。
 - 解出的资源保存在项目内：`scratch/deb/usr/lib/chatgpt/resources/{app.asar,webview.asar,app.asar.unpacked/}`（约 443 MB）；`scratch/asar/` 是应用 overlay + prettier + patches 后的运行树（约 501 MB）。
 - macOS 对照基线为 `~/codex-web` 的 `ChatGPT 26.1209.22210`（build 38863），**不要**用它的 patch 文件名直接套 Linux。
 
@@ -42,10 +42,10 @@
 
 - 已知版本（`APP_VERSION=<version>`）：
   `https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_<version>_amd64.deb`
-  （`26.1209.41427`：532,449,018 B；range GET 返回 206，首字节 `!<arch>\ndebian-binary`）
+  （建议固定 `26.1218.102019`，避免新版哈希和代码结构不匹配）
 - 未指定版本：latest 通道
   `https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb`
-  （当前 533,806,770 B；版本以下载后 `dpkg-deb -f Version` 为准）
+  （滚动更新；版本以下载后 `dpkg-deb -f Version` 为准）
 - `CODEX_WEB_DEB_URL` 仍可完全覆盖下载地址。
 - 下载完成后脚本用 `dpkg-deb -f` 校验：`Package=chatgpt`、`Architecture` 与宿主架构一致、若指定了 `APP_VERSION` 则
   `Version` 必须匹配；不匹配立即失败并输出包含期望/实际值与 URL 的报错。
@@ -54,7 +54,7 @@
 # 方式 A：用本地 deb（离线可复现）
 CODEX_WEB_DEB=/tmp/chatgpt.deb ./scripts/prepare
 # 方式 B：按版本下载（默认版本化 URL）
-CODEX_APP_SOURCE=download APP_VERSION=26.1209.41427 ./scripts/prepare
+CODEX_APP_SOURCE=download APP_VERSION=26.1218.102019 ./scripts/prepare
 # 方式 C：latest 通道（省略 APP_VERSION）
 CODEX_APP_SOURCE=download ./scripts/prepare
 # 方式 D：显式覆盖 URL
@@ -77,7 +77,7 @@ CODEX_APP_SOURCE=download CODEX_WEB_DEB_URL=https://example.com/chatgpt.deb ./sc
 │   ├── verify-t5.md                      t5 独立验证报告
 │   └── shots/                            10 张验证截图
 ├── assets/                               favicon.svg、manifest.json（overlay，进 webview/）
-├── patches/                              **24 个 patch**（20 个上游 + 4 个本移植新增：polyfill、浏览器终端入口、移动端 host 桥、双端审批）
+├── patches/                              23 个 patch，包括 polyfill、浏览器终端入口、移动端 host 桥、双端审批
 ├── scripts/
 │   ├── prepare                           读 deb → 解资源 → 调 prepare_asar
 │   ├── prepare_asar                      解 asar、overlay、prettier、按顺序打 patch
@@ -99,7 +99,7 @@ CODEX_APP_SOURCE=download CODEX_WEB_DEB_URL=https://example.com/chatgpt.deb ./sc
 │       ├── node_modules/                 含 node-pty、@parcel/watcher、node-hid 等
 │       ├── webview/                      index.html、assets/、favicon.svg、manifest.json 等
 │       ├── native-menu-locales/
-│       ├── package.json                  version 26.1209.41427
+│       ├── package.json                  version 26.1218.102019
 │       └── .owl-cjs-cache.json
 ├── src/server/**/*.js                    build:server 产物（服务实际入口）
 ├── artifact-sessions/、sentry/、statsig-state.json*   运行时状态（保留，勿当临时文件删）

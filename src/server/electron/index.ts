@@ -1122,6 +1122,7 @@ function createSessionStub(label: string): {
   once: (event: string, listener: StubListener) => unknown;
   protocol: typeof protocol;
   removeListener: (event: string, listener: StubListener) => unknown;
+  setDownloadWarningHandler: (...args: unknown[]) => void;
   setOpenURLHandler: (...args: unknown[]) => void;
   setWebContentsActivationHandler: (...args: unknown[]) => void;
   setPermissionCheckHandler: (...args: unknown[]) => void;
@@ -1175,6 +1176,10 @@ function createSessionStub(label: string): {
     once: emitter.once,
     protocol,
     removeListener: emitter.removeListener,
+    // Browser downloads are managed by the client, not an Electron session.
+    setDownloadWarningHandler(...args: unknown[]): void {
+      log(`${label}.setDownloadWarningHandler`, args);
+    },
     setOpenURLHandler(...args: unknown[]): void {
       log(`${label}.setOpenURLHandler`, args);
     },

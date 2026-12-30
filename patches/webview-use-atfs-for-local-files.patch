@@ -1,11 +1,11 @@
 --- a/webview/assets/async/509236.83f99fbcdc.js
 +++ b/webview/assets/async/509236.83f99fbcdc.js
-@@ -456844,7 +456844,7 @@
+@@ -862044,7 +862044,7 @@
          B: function (e) {
            var t;
            let n;
 -          return `app://fs${
 +          return `${
              ((t = e),
-             (n = encodeURI((0, r.H7)((0, r.AQ)(t)))
+             (n = encodeURI(r._(r.h(t)))
                .replaceAll("#", "%23")

@@ -1,12 +1,11 @@
 --- a/webview/assets/async/509236.83f99fbcdc.js
 +++ b/webview/assets/async/509236.83f99fbcdc.js
-@@ -247783,7 +247783,8 @@
-                           .CODEX_POST_LOGIN_STATSIG_BOOTSTRAP_FAILURE_TYPE_REQUEST_FAILED ||
-                       !(e instanceof Error) ||
-                       !(0, ri.kh)(0, e) ||
--                      i.request >= 5
-+                      // Fall back after the first failed bootstrap request.
-+                      i.request >= 0
-                     )
-                       throw n;
-                     (await (0, C._qC)(
+@@ -369195,7 +369195,7 @@
+                             i.auth >= 5
+                           )
+                             throw r;
+-                        } else if (!nX(r) || i.request >= 5) throw r;
++                        } else if (!nX(r) || i.request >= 0) throw r;
+                         (await T.h1(
+                           new Promise((e) => {
+                             n = setTimeout(e, 500);

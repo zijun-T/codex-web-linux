@@ -317,6 +317,7 @@ declare function createSessionStub(label: string): {
     once: (event: string, listener: StubListener) => unknown;
     protocol: typeof protocol;
     removeListener: (event: string, listener: StubListener) => unknown;
+    setDownloadWarningHandler: (...args: unknown[]) => void;
     setOpenURLHandler: (...args: unknown[]) => void;
     setWebContentsActivationHandler: (...args: unknown[]) => void;
     setPermissionCheckHandler: (...args: unknown[]) => void;
@@ -349,6 +350,7 @@ declare const session: {
         once: (event: string, listener: StubListener) => unknown;
         protocol: typeof protocol;
         removeListener: (event: string, listener: StubListener) => unknown;
+        setDownloadWarningHandler: (...args: unknown[]) => void;
         setOpenURLHandler: (...args: unknown[]) => void;
         setWebContentsActivationHandler: (...args: unknown[]) => void;
         setPermissionCheckHandler: (...args: unknown[]) => void;
