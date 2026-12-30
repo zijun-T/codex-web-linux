@@ -8,8 +8,8 @@
                      dsn: n.dsn,
                      transport: (e) => {
                        let t = EM(e.bufferSize ?? 64);
---- a/.vite/build/early-bootstrap-868-d33c45db72eb3ef9.js
-+++ b/.vite/build/early-bootstrap-868-d33c45db72eb3ef9.js
+--- a/.vite/build/early-bootstrap-53-2fe7e61b4dc85734.js
++++ b/.vite/build/early-bootstrap-53-2fe7e61b4dc85734.js
 @@ -55395,6 +55395,7 @@
          m && (r = +!!_);
          let E = (0, o.nVh)(f.version);

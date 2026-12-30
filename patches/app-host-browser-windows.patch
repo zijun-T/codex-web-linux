@@ -1,5 +1,5 @@
---- a/.vite/build/early-bootstrap-916-d7f9461fabeceed4.js
-+++ b/.vite/build/early-bootstrap-916-d7f9461fabeceed4.js
+--- a/.vite/build/early-bootstrap-601-98ea7790e6956d34.js
++++ b/.vite/build/early-bootstrap-601-98ea7790e6956d34.js
 @@ -210298,7 +210298,11 @@
              ...{},
              updateDockIcon: I,

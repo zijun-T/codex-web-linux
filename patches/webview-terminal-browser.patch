@@ -1,5 +1,5 @@
---- a/webview/assets/async/340857.23bd43c672.js
-+++ b/webview/assets/async/340857.23bd43c672.js
+--- a/webview/assets/async/368350.434eb707b3.js
++++ b/webview/assets/async/368350.434eb707b3.js
 @@ -1193,7 +1193,7 @@
          s = (0, r.Ul)(p.t1),
          c = "ready" === (0, r.Ul)(S.HO);
@@ -27,8 +27,8 @@
                        title: eN.formatMessage({
                          id: "thread.sidePanel.newTab.terminal.title",
                          defaultMessage: "Terminal",
---- a/webview/assets/async/619901.8ef293e44b.js
-+++ b/webview/assets/async/619901.8ef293e44b.js
+--- a/webview/assets/async/69007.4adfd8f9f4.js
++++ b/webview/assets/async/69007.4adfd8f9f4.js
 @@ -1965,7 +1965,7 @@
          o = (0, r.Ul)(f.t1),
          d = "ready" === (0, r.Ul)(T.HO);
@@ -38,8 +38,8 @@
            (s[0] = d),
            (s[1] = i),
            (s[2] = o),
---- a/webview/assets/async/784169.cf32471514.js
-+++ b/webview/assets/async/784169.cf32471514.js
+--- a/webview/assets/async/284889.cd70911e82.js
++++ b/webview/assets/async/284889.cd70911e82.js
 @@ -2290,7 +2290,7 @@
          tM = (0, i.Ul)(eY && tS ? Q.yb : null),
          tL = (0, i.Ul)(eY && tS && tM?.metrics == null ? Q.xK : null);
@@ -58,8 +58,8 @@
                        title: eF.formatMessage({
                          id: "thread.sidePanel.newTab.terminal.title",
                          defaultMessage: "Terminal",
---- a/webview/assets/async/916431.9ec7bb5138.js
-+++ b/webview/assets/async/916431.9ec7bb5138.js
+--- a/webview/assets/async/842199.4a582156a2.js
++++ b/webview/assets/async/842199.4a582156a2.js
 @@ -18095,7 +18095,7 @@
          tU = (0, s.Ul)(eW && tM ? X.yb : null),
          tE = (0, s.Ul)(eW && tM && tU?.metrics == null ? X.xK : null);

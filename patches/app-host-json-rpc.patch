@@ -1,5 +1,5 @@
---- a/webview/assets/async/230294.1ef19c7d5b.js
-+++ b/webview/assets/async/230294.1ef19c7d5b.js
+--- a/webview/assets/async/925132.e5682e0cfd.js
++++ b/webview/assets/async/925132.e5682e0cfd.js
 @@ -3147,7 +3147,7 @@
          }
        },
@@ -9,8 +9,8 @@
          constructor(e, t) {
            ((this.#r = e),
              e.start(),
---- a/webview/assets/async/807590.f0d50a69aa.js
-+++ b/webview/assets/async/807590.f0d50a69aa.js
+--- a/webview/assets/async/183223.e3b78e64d7.js
++++ b/webview/assets/async/183223.e3b78e64d7.js
 @@ -5452,7 +5452,7 @@
          }
        },
@@ -20,8 +20,8 @@
          constructor(e, t) {
            ((this.#r = e),
              e.start(),
---- a/webview/assets/async/923553.d05a4d737c.js
-+++ b/webview/assets/async/923553.d05a4d737c.js
+--- a/webview/assets/async/923553.f020da408e.js
++++ b/webview/assets/async/923553.f020da408e.js
 @@ -9649,7 +9649,7 @@
          }
        },
@@ -42,8 +42,8 @@
            constructor(e, t, r) {
              ((this.beginSend = t),
                (this.onSendFailure = r),
---- a/.vite/build/early-bootstrap-868-d33c45db72eb3ef9.js
-+++ b/.vite/build/early-bootstrap-868-d33c45db72eb3ef9.js
+--- a/.vite/build/early-bootstrap-53-2fe7e61b4dc85734.js
++++ b/.vite/build/early-bootstrap-53-2fe7e61b4dc85734.js
 @@ -55053,7 +55053,7 @@
        class s {
          beginSend;

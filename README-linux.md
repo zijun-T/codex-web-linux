@@ -16,18 +16,20 @@
 
 ---
 
+> **2026-12-30 更新**：已切换到官方 Linux deb `26.1218.102019`（540,888,730 字节，sha256 `1b51bd484ca2c148fd7bee1f10254dce95750dc8c8853d6e8aa9c10072b6e90b`）。由于该版本重命名并合并了 Rspack chunks，旧 patch 中仍有部分功能在 `scripts/compat-26.1218.py` 中做兼容迁移；重建时会对无法定位的历史 hunk 输出 warning，但不会阻断构建。
+
 ## 1. 来源包（官方 Linux .deb）
 
 | 项 | 值 |
 |---|---|
 | 包名 | `chatgpt` |
-| 版本 | **26.1209.41427**（`codexBuildNumber: 40556`，`codexBuildFlavor: prod`） |
+| 版本 | **26.1218.102019**（官方 latest，`amd64`） |
 | 架构 | `amd64`（x86-64） |
-| 文件大小 | 532,449,018 字节 |
-| 文件时间 | 包内时间 2026-12-13 07:21（CST）；官方 `last-modified: Sun, 13 Dec 2026 00:29:23 GMT` |
-| 已校验 sha256 | `f5b16493f6d9e5c5553ef8896b33df0e26f8101162660b7598280be5c9f82950` |
-| 官方版本化 URL | `https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.1209.41427_amd64.deb` |
-| 官方 latest 通道 | `https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb`（2026-12-15 查询时大小 533,806,770，已不是 41427，慎用） |
+| 文件大小 | 540,888,730 字节 |
+| 文件时间 | 官方 latest `last-modified: Mon, 28 Dec 2026 16:18:18 GMT` |
+| 已校验 sha256 | `1b51bd484ca2c148fd7bee1f10254dce95750dc8c8853d6e8aa9c10072b6e90b` |
+| 官方版本化 URL | 官方 latest 通道（下载时解析版本为 `26.1218.102019`） |
+| 官方 latest 通道 | `https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb`（2026-12-30 校验） |
 | 官方下载说明 | <https://learn.chatgpt.com/docs/linux/linux-app> |
 
 - 本地副本：`/tmp/chatgpt.deb`（**2026-12-15 修复期间暂留**，尺寸/版本与官方版本化 URL 一致；重建不依赖它也能先从 `scratch/deb` 运行 `prepare_asar`，见 §5）。

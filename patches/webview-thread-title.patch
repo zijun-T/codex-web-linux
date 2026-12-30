@@ -1,5 +1,5 @@
---- a/webview/assets/async/126753.6e69b8e2d3.js
-+++ b/webview/assets/async/126753.6e69b8e2d3.js
+--- a/webview/assets/async/234070.ccf08e7c41.js
++++ b/webview/assets/async/234070.ccf08e7c41.js
 @@ -10815,6 +10815,13 @@
            getScrollElement: t9,
            subscribeToLayoutResize: nt,

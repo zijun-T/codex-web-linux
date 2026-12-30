@@ -1,5 +1,5 @@
---- a/webview/assets/async/386502.463c4ece70.js
-+++ b/webview/assets/async/386502.463c4ece70.js
+--- a/webview/assets/async/277344.a671c31f00.js
++++ b/webview/assets/async/277344.a671c31f00.js
 @@ -4417,7 +4417,7 @@
          mode: tS,
          location: ek,
@@ -9,8 +9,8 @@
          getNativeInput: eq ? W.rs : void 0,
          onDraftChanged: () => {
            (eq &&
---- a/webview/assets/async/418752.147ed38093.js
-+++ b/webview/assets/async/418752.147ed38093.js
+--- a/webview/assets/async/448720.f71c884f90.js
++++ b/webview/assets/async/448720.f71c884f90.js
 @@ -5915,8 +5915,8 @@
              R = (0, s.Zp)(),
              O = null != S;
@@ -22,8 +22,8 @@
                prefillPluginMentionIcon: F,
                prefillPromptFormat: L,
                prefillPromptOnlyIfEmpty: U,
---- a/webview/assets/async/650231.1e5ae2aa68.js
-+++ b/webview/assets/async/650231.1e5ae2aa68.js
+--- a/webview/assets/async/322447.da2e114405.js
++++ b/webview/assets/async/322447.da2e114405.js
 @@ -5439,8 +5439,8 @@
              R = (0, s.Zp)(),
              M = null != w;

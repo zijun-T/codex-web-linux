@@ -3,6 +3,15 @@
 instructions for upgrading codex-web to point at a new version of upstream
 Codex Desktop.
 
+## current Linux baseline
+
+As of 2026-12-30 the Linux source package is official ChatGPT deb
+`26.1218.102019` (amd64). Its Rspack build renames and merges several async
+chunks, so the checked-in patch paths are rewritten to the current chunk names
+and `scripts/compat-26.1218.py` applies the few semantic migrations that a
+unified diff cannot locate. `scripts/prepare_asar` logs a warning for an old
+hunk that is no longer present instead of aborting the rebuild.
+
 ## backing up
 
 we will start by generating a scratch directory and backing it up. first, let's
